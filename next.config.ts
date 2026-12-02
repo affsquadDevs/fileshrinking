@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { LOCALES, localizePath } from "./lib/i18n/config";
+import { isProductionTagBuild } from "./lib/production-tag-policy";
 import { ROUTE_ALIASES } from "./lib/site-config";
 
 const isProd = process.env.NODE_ENV === "production";
@@ -43,6 +44,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_PRODUCTION_TAGS_ENABLED: String(isProductionTagBuild(process.env)),
+  },
   async redirects() {
     return Object.entries(ROUTE_ALIASES).flatMap(([alias, canonical]) =>
       LOCALES.map((locale) => ({

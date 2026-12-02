@@ -14,14 +14,17 @@ import {
   readConsent,
   type ConsentChoice,
 } from "@/lib/consent";
+import { canLoadProductionTags } from "@/lib/production-tag-policy";
 
 let sessionAdsConsent = false;
 
 function getAdsConsent() {
-  return readConsent()?.ads ?? sessionAdsConsent;
+  return canLoadProductionTags() && (readConsent()?.ads ?? sessionAdsConsent);
 }
 
 function subscribeToAdsConsent(notify: () => void) {
+  if (!canLoadProductionTags()) return () => {};
+
   function onConsent(event: Event) {
     sessionAdsConsent = Boolean((event as CustomEvent<ConsentChoice>).detail?.ads);
     notify();

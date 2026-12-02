@@ -1,3 +1,5 @@
+import { PRODUCTION_TAGS_ENABLED } from "./production-tag-policy";
+
 /**
  * AdSense configuration. Publisher id is pre-supplied and wired. Ad-unit slot
  * IDs are created in the AdSense dashboard after approval. Fill the slot map
@@ -39,7 +41,7 @@ export const AD_SLOTS = {
 export type AdSlotName = keyof typeof AD_SLOTS;
 
 export function isAdSlotEnabled(name: AdSlotName): boolean {
-  return ADS_ENABLED && Boolean(AD_SLOTS[name]);
+  return PRODUCTION_TAGS_ENABLED && ADS_ENABLED && Boolean(AD_SLOTS[name]);
 }
 
 /** Reserved dimensions for active placements to reduce layout shift. */
