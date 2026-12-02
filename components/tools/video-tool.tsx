@@ -129,7 +129,11 @@ export function VideoTool({
           </span>
         </span>
       }
-      dropHint="MP4, MOV, WebM, MKV, AVI — processed locally, never uploaded."
+      dropHint={
+        accept.includes("video/*")
+          ? "MP4, MOV, WebM, MKV, AVI — processed locally, never uploaded."
+          : undefined
+      }
     />
   );
 }

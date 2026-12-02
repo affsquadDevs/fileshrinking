@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 
 import { ThemeProvider } from "@/components/theme-provider";
@@ -12,6 +11,8 @@ import { GtmScript, GtmNoScript } from "@/components/analytics/gtm";
 import { AdSenseLoader } from "@/components/analytics/adsense-loader";
 import { ConsentBanner } from "@/components/consent/consent-banner";
 import { SiteJsonLd } from "@/components/seo/site-json-ld";
+import { DocumentBody, SkipToContent } from "@/components/i18n/document-body";
+import { DEFAULT_LOCALE } from "@/lib/i18n/config";
 import { SITE } from "@/lib/site-config";
 
 export const metadata: Metadata = {
@@ -23,26 +24,6 @@ export const metadata: Metadata = {
   description: SITE.description,
   applicationName: SITE.name,
   referrer: "strict-origin-when-cross-origin",
-  alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    siteName: SITE.name,
-    title: `${SITE.name} — ${SITE.tagline}`,
-    description: SITE.description,
-    url: SITE.url,
-    locale: SITE.locale,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `${SITE.name} — ${SITE.tagline}`,
-    description: SITE.description,
-    site: SITE.twitterHandle,
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: { index: true, follow: true, "max-image-preview": "large" },
-  },
 };
 
 export const viewport: Viewport = {
@@ -58,9 +39,9 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
-      lang="en"
+      lang={DEFAULT_LOCALE}
       suppressHydrationWarning
-      className={`${GeistSans.variable} ${GeistMono.variable} h-full antialiased`}
+      className={`${GeistSans.variable} h-full antialiased`}
     >
       <head>
         {/* 1. Consent Mode v2 defaults (all denied) — MUST come before GTM. */}
@@ -68,7 +49,7 @@ export default function RootLayout({
         {/* 2. Google Tag Manager loader. */}
         <GtmScript />
       </head>
-      <body className="flex min-h-full flex-col">
+      <DocumentBody>
         {/* GTM noscript fallback — first child of <body> per Google spec. */}
         <GtmNoScript />
         <ThemeProvider
@@ -77,12 +58,7 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <a
-            href="#main"
-            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow focus:ring-2 focus:ring-ring"
-          >
-            Skip to content
-          </a>
+          <SkipToContent />
           <Header />
           <main id="main" className="flex-1">
             {children}
@@ -93,9 +69,8 @@ export default function RootLayout({
           {/* AdSense library — injected only after ads consent is granted. */}
           <AdSenseLoader />
         </ThemeProvider>
-        {/* Site-wide Organization + WebSite (SearchAction) structured data. */}
         <SiteJsonLd />
-      </body>
+      </DocumentBody>
     </html>
   );
 }

@@ -21,7 +21,7 @@ function buildSet(locale: Locale): Set<string> {
     if (getToolContent(t.slug, locale)) s.add(`/${t.slug}`);
   }
   const posts = getLocalizedPosts(locale);
-  if (posts) {
+  if (posts?.length) {
     s.add("/blog");
     for (const p of posts) s.add(`/blog/${p.slug}`);
   }

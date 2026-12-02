@@ -63,7 +63,7 @@ const postFile = (slug, loc) =>
     path.join(POSTS_DIR, loc ? `${slug}.${loc}.tsx` : `${slug}.tsx`);
 
 // Known author ids (see lib/blog/authors.ts).
-const AUTHOR_IDS = ["team", "maya"];
+const AUTHOR_IDS = ["team"];
 
 // JSON Schema for one post object (meta fields + a JSX body string).
 const POST_SCHEMA = {
@@ -207,7 +207,7 @@ STRICT REQUIREMENTS for each new post object:
 - "slug": short, kebab-case, unique. MUST NOT be any of these existing slugs: ${JSON.stringify(existingSlugs)}
 - "title": specific and useful (not clickbait), like the samples.
 - "description": 1-2 sentences for the blog index card AND the meta description (150-160 chars ideal).
-- "authorId": one of ${JSON.stringify(AUTHOR_IDS)} (use "maya" for technical/how-it-works pieces, "team" otherwise).
+- "authorId": "team".
 - "tags": array of 2-4 short topic tags, reusing existing tags where they fit: ${JSON.stringify([...new Set(allTags)])}.
 - "readingMinutes": integer estimate (existing posts are 6-9).
 - "body": the FULL article as a JSX fragment's inner content (do NOT wrap in <> </>, and do NOT include an <h1> — the title renders separately).
@@ -250,7 +250,7 @@ function tsString(s) {
     return JSON.stringify(String(s));
 }
 
-function renderModule(post, { localized }) {
+function renderModule(post) {
     // Indent the body two levels (inside the fragment inside return()).
     const bodyIndented = post.body
         .split("\n")
@@ -358,36 +358,35 @@ async function main() {
         const err = validateBody(p.body);
         if (err) { console.warn(`  ⚠ post "${p.slug}" failed body validation (${err}) — skipping`); continue; }
         seen.add(p.slug);
-        newPosts.push({ ...p, datePublished: today, dateModified: today });
+        newPosts.push({ ...p, authorId: "team", datePublished: today, dateModified: today });
     }
     if (!newPosts.length) throw new Error("Model returned no usable new posts");
     console.log(`  ✓ ${newPosts.length} post(s): ${newPosts.map((p) => p.slug).join(", ")}`);
 
     // Translate into every locale (one call per locale).
-    const translations = {}; // loc -> array aligned to newPosts
+    const translations = {};
     for (const loc of LOCALES) {
         console.log(`→ Translating to ${LOCALE_NAMES[loc]} (${loc})…`);
         const prompt = translationPrompt(LOCALE_NAMES[loc], newPosts).replace(/<<LOCALE_PREFIX>>/g, loc);
         const arr = await claudePosts(prompt);
-        translations[loc] = newPosts.map((en, i) => {
-            const tr = (Array.isArray(arr) ? arr : []).find((t) => t && t.slug === en.slug) || arr[i] || {};
-            const body = localizeLinks(tr.body || en.body, loc);
-            const err = validateBody(body);
+        translations[loc] = [];
+        for (const en of newPosts) {
+            const tr = arr.find((post) => post?.slug === en.slug);
+            const err = !tr?.title?.trim() || !tr.description?.trim() || tr.body === en.body
+                ? "missing or untranslated content"
+                : validateBody(tr.body);
             if (err) {
-                console.warn(`  ⚠ ${loc} translation of "${en.slug}" failed validation (${err}) — using English body`);
+                console.warn(`  ⚠ skipping ${loc} translation of "${en.slug}" (${err})`);
+                continue;
             }
-            return {
-                slug: en.slug,
-                title: tr.title || en.title,
-                description: tr.description || en.description,
-                authorId: en.authorId,
+            translations[loc].push({
+                ...en,
+                title: tr.title,
+                description: tr.description,
                 tags: Array.isArray(tr.tags) && tr.tags.length ? tr.tags : en.tags,
-                readingMinutes: en.readingMinutes,
-                datePublished: today,
-                dateModified: today,
-                body: err ? localizeLinks(en.body, loc) : body,
-            };
-        });
+                body: localizeLinks(tr.body, loc),
+            });
+        }
     }
 
     if (NO_WRITE) {
@@ -398,7 +397,7 @@ async function main() {
 
     // Write English TSX modules.
     for (const p of newPosts) {
-        await writeFile(postFile(p.slug), renderModule(p, { localized: false }));
+        await writeFile(postFile(p.slug), renderModule(p));
         console.log(`  ✓ wrote components/blog/posts/${p.slug}.tsx`);
     }
 
@@ -410,7 +409,7 @@ async function main() {
     // Write per-locale TSX modules.
     for (const loc of LOCALES) {
         for (const p of translations[loc]) {
-            await writeFile(postFile(p.slug, loc), renderModule(p, { localized: true }));
+            await writeFile(postFile(p.slug, loc), renderModule(p));
         }
         console.log(`  ✓ wrote ${translations[loc].length} ${loc} translation file(s)`);
     }

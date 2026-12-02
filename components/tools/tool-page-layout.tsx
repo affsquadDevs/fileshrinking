@@ -1,4 +1,5 @@
 import * as React from "react";
+import Link from "next/link";
 import { CalendarClock } from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { Breadcrumbs, type Crumb } from "@/components/layout/breadcrumbs";
@@ -7,7 +8,9 @@ import { FAQ } from "@/components/faq";
 import { Prose } from "@/components/content/prose";
 import { RelatedTools } from "@/components/tools/related-tools";
 import { AdUnit } from "@/components/ads/ad-unit";
+import { isAdSlotEnabled } from "@/lib/ads-config";
 import { JsonLd } from "@/components/seo/json-ld";
+import { getLocalizedPost } from "@/lib/blog/i18n";
 import {
   breadcrumbSchema,
   softwareApplicationSchema,
@@ -19,6 +22,7 @@ import {
   getCategory,
   getTool,
   toolsInCategory,
+  type ToolCategoryId,
   type ToolDef,
 } from "@/lib/site-config";
 import {
@@ -29,6 +33,31 @@ import {
 } from "@/lib/i18n/config";
 import { getT } from "@/lib/i18n/messages";
 import { localizedTool } from "@/lib/i18n/content";
+import { cn } from "@/lib/utils";
+
+const GUIDES_BY_CATEGORY: Record<ToolCategoryId, string[]> = {
+  image: ["compress-images-without-losing-quality"],
+  pdf: ["why-is-my-pdf-so-big", "is-it-safe-to-compress-files-online"],
+  video: ["how-to-compress-video-for-email-and-web"],
+  audio: ["how-to-compress-audio-files"],
+};
+
+const GUIDES_BY_TOOL: Partial<Record<string, string[]>> = {
+  "image-compressor": [
+    "compress-images-without-losing-quality",
+    "how-client-side-file-compression-works",
+  ],
+  "compress-png": ["lossy-vs-lossless-compression"],
+  "compress-webp": ["what-is-webp-and-should-you-use-it"],
+  "compress-avif": ["best-image-formats-for-the-web-2026"],
+  "image-converter": ["jpeg-vs-png-vs-webp-vs-avif"],
+  "compress-mov": ["mp4-vs-webm-vs-mov-vs-mkv"],
+};
+
+const RELATED_HUBS: Partial<Record<ToolCategoryId, string[]>> = {
+  pdf: ["image-compressor"],
+  audio: ["video-compressor"],
+};
 
 export interface ToolFaq {
   q: string;
@@ -91,22 +120,32 @@ export function ToolPageLayout({
   const label = localizedTool(slug, locale);
   const title = heading ?? label.title;
   const categoryLabel = t(`categories.${tool.category}` as const);
+  const showAdSidebar = isAdSlotEnabled("sidebar");
 
   const crumbs: Crumb[] = [
     { label: t("common.home"), href: localizePath("/", locale) },
-    { label: categoryLabel, href: localizePath(`/${category.hub}`, locale) },
-    { label: label.shortName },
   ];
+  if (slug !== category.hub) {
+    crumbs.push({
+      label: categoryLabel,
+      href: localizePath(`/${category.hub}`, locale),
+    });
+  }
+  crumbs.push({ label: label.shortName });
 
-  // Related = explicit prop, else the category hub + siblings (minus self).
   const siblings = (
     related ?? [
       category.hub,
       ...toolsInCategory(tool.category).map((tdef) => tdef.slug),
+      ...(RELATED_HUBS[tool.category] ?? []),
     ]
   )
     .filter((s) => s !== slug)
     .slice(0, 6);
+
+  const guides = (GUIDES_BY_TOOL[slug] ?? GUIDES_BY_CATEGORY[tool.category])
+    .map((postSlug) => getLocalizedPost(postSlug, locale))
+    .filter((post) => post !== null);
 
   return (
     <Container className="py-8 lg:py-10">
@@ -138,7 +177,12 @@ export function ToolPageLayout({
       </section>
 
       {/* Long-form content begins; ads live only down here, away from controls */}
-      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div
+        className={cn(
+          "grid gap-12",
+          showAdSidebar && "lg:grid-cols-[minmax(0,1fr)_300px]",
+        )}
+      >
         <article className="min-w-0">
           <Prose>
             <h2 id="how-to">{howTo.name}</h2>
@@ -153,9 +197,9 @@ export function ToolPageLayout({
 
           <div className="prose mt-2">{content}</div>
 
-          <div className="my-10">
-            <AdUnit name="inArticle" />
-          </div>
+          {isAdSlotEnabled("inArticle") && (
+            <AdUnit name="inArticle" className="my-10" />
+          )}
 
           {contentAfterAd ? (
             <div className="prose">{contentAfterAd}</div>
@@ -171,26 +215,50 @@ export function ToolPageLayout({
               items={faqs.map((f) => ({ q: f.q, a: f.a }))}
             />
           </section>
+
+          {guides.length > 0 && (
+            <section aria-labelledby="related-guides-heading" className="mt-10">
+              <h2
+                id="related-guides-heading"
+                className="text-xl font-semibold tracking-tight"
+              >
+                {t("common.relatedGuides")}
+              </h2>
+              <ul className="mt-3 list-disc space-y-2 pl-5">
+                {guides.map((guide) => (
+                  <li key={guide.slug}>
+                    <Link
+                      href={localizePath(`/blog/${guide.slug}`, locale)}
+                      className="text-brand underline underline-offset-4"
+                    >
+                      {guide.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </article>
 
         {/* Sidebar (desktop) */}
-        <aside className="hidden lg:block">
-          <div className="sticky top-24 space-y-6">
-            <AdUnit name="sidebar" />
-          </div>
-        </aside>
+        {showAdSidebar && (
+          <aside className="hidden lg:block">
+            <div className="sticky top-24">
+              <AdUnit name="sidebar" />
+            </div>
+          </aside>
+        )}
       </div>
 
-      <div className="mt-14">
-        <RelatedTools
-          slugs={siblings.length ? siblings : [category.hub]}
-          locale={locale}
-        />
-      </div>
+      {siblings.length > 0 && (
+        <div className="mt-14">
+          <RelatedTools slugs={siblings} locale={locale} />
+        </div>
+      )}
 
-      <div className="mt-12">
-        <AdUnit name="contentBottom" />
-      </div>
+      {isAdSlotEnabled("contentBottom") && (
+        <AdUnit name="contentBottom" className="mt-12" />
+      )}
 
       {/* Structured data */}
       <JsonLd
@@ -199,15 +267,11 @@ export function ToolPageLayout({
             name: label.title,
             description: label.description,
             url: localizePath(`/${tool.slug}`, locale),
+            language: LOCALE_META[locale].bcp47,
           }),
-          breadcrumbSchema([
-            { name: t("common.home"), url: localizePath("/", locale) },
-            {
-              name: categoryLabel,
-              url: localizePath(`/${category.hub}`, locale),
-            },
-            { name: label.shortName },
-          ]),
+          breadcrumbSchema(
+            crumbs.map(({ label, href }) => ({ name: label, url: href })),
+          ),
           howToSchema({
             name: howTo.name,
             description: howTo.description,

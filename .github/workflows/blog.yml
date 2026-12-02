@@ -60,16 +60,6 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          if git diff --quiet; then
-            echo "No changes to commit."
-            echo "pushed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # Record exactly which files changed (for the targeted IndexNow ping),
-          # then stage only those paths — never a blanket `git add .`.
-          git diff --name-only --diff-filter=AM > /tmp/changed.txt
-          echo "Changed files:"
-          cat /tmp/changed.txt
           git add -- \
             components/blog/posts \
             lib/blog/registry.ts \
@@ -79,6 +69,10 @@ jobs:
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # Read staged paths so freshly generated, previously untracked posts
+          # are included in the targeted IndexNow notification.
+          git diff --cached --name-only --diff-filter=AM > /tmp/changed.txt
+          cat /tmp/changed.txt
           DATE=$(date -u +%Y-%m-%d)
           git commit -m "blog: add daily posts ($DATE)"
           git push
@@ -93,7 +87,7 @@ jobs:
         if: steps.commit.outputs.pushed == 'true'
         run: |
           set -euo pipefail
-          node scripts/changed-urls.mjs < /tmp/changed.txt > /tmp/urls.txt || true
+          node scripts/changed-urls.mjs < /tmp/changed.txt > /tmp/urls.txt
           if [ ! -s /tmp/urls.txt ]; then
             echo "No content URLs affected — nothing to submit to IndexNow."
             exit 0

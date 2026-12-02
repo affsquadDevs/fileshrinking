@@ -1,4 +1,4 @@
-import { getAllLocalizedUrls } from "@/lib/seo/site-urls";
+import { getLocalizedSitemap } from "@/lib/seo/site-urls";
 
 /**
  * Plain-text sitemap at /sitemap.txt — one absolute URL per line, including
@@ -9,7 +9,7 @@ import { getAllLocalizedUrls } from "@/lib/seo/site-urls";
 export const dynamic = "force-static";
 
 export function GET(): Response {
-  const body = getAllLocalizedUrls().join("\n") + "\n";
+  const body = getLocalizedSitemap().map(({ url }) => url).join("\n") + "\n";
 
   return new Response(body, {
     headers: {

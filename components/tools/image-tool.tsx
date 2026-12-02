@@ -332,7 +332,7 @@ export function ImageTool({
       controls={controls}
       showDimensions
       imagePreviews
-      dropHint={dropHint ?? t("controls.imageDropHint")}
+      dropHint={dropHint}
     />
   );
 }

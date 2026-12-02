@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect, notFound } from "next/navigation";
 import { PostLayout } from "@/components/blog/post-layout";
+import { getPost } from "@/lib/blog/registry";
 import { buildMetadata } from "@/lib/seo/metadata";
 import {
   getLocalizedPost,
@@ -48,6 +49,9 @@ export default async function LocalizedPostPage({
   const { locale, slug } = await params;
   if (!isLocale(locale) || locale === DEFAULT_LOCALE) notFound();
   const post = getLocalizedPost(slug, locale as Locale);
-  if (!post) redirect(`/blog/${slug}`);
+  if (!post) {
+    if (getPost(slug)) redirect(`/blog/${slug}`);
+    notFound();
+  }
   return <PostLayout post={post} locale={locale as Locale} />;
 }

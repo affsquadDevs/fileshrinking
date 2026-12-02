@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
 import { SITE } from "@/lib/site-config";
-import {
-  DEFAULT_LOCALE,
-  LOCALE_META,
-  localizePath,
-  type Locale,
-} from "@/lib/i18n/config";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { localesForPath } from "@/lib/i18n/availability";
+import { absolutePageUrl, hreflangAlternates } from "@/lib/seo/site-urls";
+
+const OPEN_GRAPH_LOCALE: Record<Locale, string> = {
+  en: SITE.locale,
+  es: "es_ES",
+  pt: "pt_PT",
+  it: "it_IT",
+  de: "de_DE",
+  fr: "fr_FR",
+  pl: "pl_PL",
+  uk: "uk_UA",
+};
 
 export interface PageMetaInput {
   title: string;
@@ -27,10 +34,6 @@ export interface PageMetaInput {
   noindex?: boolean;
 }
 
-function abs(path: string): string {
-  return new URL(path, SITE.url).toString();
-}
-
 /**
  * Builds a complete Metadata object: title, description, canonical, hreflang
  * alternates (every locale + x-default → English), Open Graph and Twitter
@@ -38,30 +41,25 @@ function abs(path: string): string {
  */
 export function buildMetadata(input: PageMetaInput): Metadata {
   const locale = input.locale ?? DEFAULT_LOCALE;
-  const localizedPath = localizePath(input.path, locale);
-  const url = abs(localizedPath);
-  const ogImage = input.ogImage ?? "/og/default.png";
-
-  // hreflang map: only locales that actually have this page, keyed by BCP-47,
-  // plus x-default → English.
-  const languages: Record<string, string> = {};
-  for (const loc of localesForPath(input.path)) {
-    languages[LOCALE_META[loc].bcp47] = abs(localizePath(input.path, loc));
-  }
-  languages["x-default"] = abs(localizePath(input.path, DEFAULT_LOCALE));
+  const url = absolutePageUrl(input.path, locale);
+  const ogImage = new URL(input.ogImage ?? "/og/default.png", SITE.url).href;
+  const locales = localesForPath(input.path);
 
   return {
     title: input.title,
     description: input.description,
-    alternates: { canonical: localizedPath, languages },
-    ...(input.noindex ? { robots: { index: false, follow: false } } : {}),
+    alternates: { canonical: url, languages: hreflangAlternates(input.path, locales) },
+    robots: input.noindex
+      ? { index: false, follow: false }
+      : { "max-image-preview": "large" },
     openGraph: {
       type: input.type ?? "website",
       siteName: SITE.name,
       title: input.title,
       description: input.description,
       url,
-      locale: LOCALE_META[locale].bcp47,
+      locale: OPEN_GRAPH_LOCALE[locale],
+      alternateLocale: locales.filter((loc) => loc !== locale).map((loc) => OPEN_GRAPH_LOCALE[loc]),
       images: [{ url: ogImage, width: 1200, height: 630, alt: input.title }],
       ...(input.type === "article"
         ? {

@@ -13,6 +13,7 @@ export const pl: Messages = {
     lastUpdated: "Ostatnia aktualizacja {date}",
     faqHeading: "Najczęściej zadawane pytania",
     relatedHeading: "Powiązane narzędzia",
+    relatedGuides: "Powiązane poradniki",
     advertisement: "Reklama",
   },
   nav: {
@@ -112,7 +113,7 @@ export const pl: Messages = {
     widthPx: "Szerokość (px)",
     heightPx: "Wysokość (px)",
     keepAspect: "Zachowaj proporcje",
-    imageDropHint: "Obsługiwane formaty: JPEG, PNG, WebP, AVIF i GIF.",
+    inputFormats: "Obsługiwane formaty: {formats}.",
     heicDropHint: "Zdjęcia HEIC i HEIF (.heic, .heif) — przekonwertuj na JPG, WebP lub AVIF.",
   },
   pages: {

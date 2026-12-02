@@ -11,6 +11,8 @@ import { content as homeFr } from "@/lib/i18n/content/home/fr";
 import { content as homePl } from "@/lib/i18n/content/home/pl";
 import { content as homeUk } from "@/lib/i18n/content/home/uk";
 
+export const HOME_CONTENT_UPDATED = "2026-12-02";
+
 export interface HomeFeature {
   title: string;
   body: string;
@@ -60,12 +62,12 @@ export interface HomeContent {
 }
 
 const EN: HomeContent = {
-  metaTitle: "FileShrinking — Free, private file compression in your browser",
+  metaTitle: "Free Online File Compressor",
   metaDescription:
-    "Compress images, PDFs, video and audio for free — entirely in your browser. Your files never leave your device. No uploads, no sign-up, no limits.",
+    "Compress images, PDFs, videos, and audio for free in your browser. Make files smaller without uploading them or creating an account.",
   hero: {
     badge: "No uploads · Files stay on your device",
-    titleLead: "Shrink any file,",
+    titleLead: "Compress files",
     titleHighlight: "right in your browser",
     subtitle:
       "Free, privacy-first compression for images, PDFs, video and audio. Your files are processed entirely on your device — nothing is ever uploaded.",
@@ -75,7 +77,7 @@ const EN: HomeContent = {
   },
   popular: "Popular:",
   toolsEyebrow: "Every tool you need",
-  toolsTitle: "Compress and convert any file",
+  toolsTitle: "Tools for images, PDFs, video and audio",
   toolsDescription:
     "A focused tool for each format — each one runs locally, with clear before-and-after size feedback.",
   viewAll: "View all",
@@ -176,12 +178,12 @@ const EN: HomeContent = {
 };
 
 const ES: HomeContent = {
-  metaTitle: "FileShrinking — Compresión de archivos gratuita y privada",
+  metaTitle: "Compresor de archivos online gratis",
   metaDescription:
-    "Comprime imágenes, PDF, vídeo y audio gratis, totalmente en tu navegador. Tus archivos nunca salen de tu dispositivo. Sin subidas, sin registro, sin límites.",
+    "Comprime imágenes, PDF, vídeo y audio gratis en tu navegador. Reduce el tamaño de tus archivos sin subirlos ni crear una cuenta.",
   hero: {
     badge: "Sin subidas · Los archivos permanecen en tu dispositivo",
-    titleLead: "Reduce cualquier archivo,",
+    titleLead: "Comprime archivos",
     titleHighlight: "directamente en tu navegador",
     subtitle:
       "Compresión gratuita y centrada en la privacidad para imágenes, PDF, vídeo y audio. Tus archivos se procesan por completo en tu dispositivo: nada se sube jamás.",
@@ -191,7 +193,7 @@ const ES: HomeContent = {
   },
   popular: "Populares:",
   toolsEyebrow: "Todas las herramientas que necesitas",
-  toolsTitle: "Comprime y convierte cualquier archivo",
+  toolsTitle: "Herramientas para imágenes, PDF, vídeo y audio",
   toolsDescription:
     "Una herramienta específica para cada formato, cada una funciona localmente y muestra el tamaño antes y después con claridad.",
   viewAll: "Ver todas",

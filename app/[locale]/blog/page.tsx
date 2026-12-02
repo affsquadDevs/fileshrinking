@@ -25,7 +25,9 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  if (!isLocale(locale)) return {};
+  if (!isLocale(locale) || locale === DEFAULT_LOCALE || !getLocalizedPosts(locale)?.length) {
+    return {};
+  }
   const t = getT(locale as Locale);
   return buildMetadata({
     title: t("blog.indexMetaTitle"),

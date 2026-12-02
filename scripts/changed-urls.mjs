@@ -31,7 +31,8 @@ function blogSlug(file) {
 function urlsFor(file) {
   let m;
   // English + localized home
-  if (file === "app/page.tsx" || file === "lib/i18n/content/home.ts") return ["/"];
+  if (file === "app/page.tsx") return ["/"];
+  if (file === "lib/i18n/content/home.ts") return ["/", "/es"];
   if ((m = file.match(/^lib\/i18n\/content\/home\/([a-z]{2})\.ts$/)) && LOCALES.includes(m[1]))
     return [`/${m[1]}`];
   // English tool page

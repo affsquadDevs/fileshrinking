@@ -3,10 +3,10 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import {
-  ADS_ENABLED,
   ADSENSE_CLIENT,
   AD_SLOTS,
   AD_FORMATS,
+  isAdSlotEnabled,
   type AdSlotName,
 } from "@/lib/ads-config";
 import {
@@ -15,13 +15,26 @@ import {
   type ConsentChoice,
 } from "@/lib/consent";
 
+let sessionAdsConsent = false;
+
+function getAdsConsent() {
+  return readConsent()?.ads ?? sessionAdsConsent;
+}
+
+function subscribeToAdsConsent(notify: () => void) {
+  function onConsent(event: Event) {
+    sessionAdsConsent = Boolean((event as CustomEvent<ConsentChoice>).detail?.ads);
+    notify();
+  }
+  window.addEventListener(CONSENT_UPDATED_EVENT, onConsent);
+  return () => window.removeEventListener(CONSENT_UPDATED_EVENT, onConsent);
+}
+
 /**
  * Policy-compliant, CLS-safe ad slot.
  *
- * - Always reserves its placement height, so nothing shifts when an ad loads.
- * - Renders NOTHING billable until ads consent is granted.
- * - Until real slot IDs exist (ADS_ENABLED=false), shows a clearly-labelled
- *   placeholder of the exact final size so layouts are finished pre-launch.
+ * - Reserves the placement height for enabled, configured ad slots.
+ * - Renders the ad only after consent is granted.
  * - Never throws if AdSense is blocked or unavailable.
  *
  * Never place this inside or directly adjacent to interactive tool controls,
@@ -39,51 +52,30 @@ export function AdUnit({
 }) {
   const fmt = AD_FORMATS[name];
   const slot = AD_SLOTS[name];
-  const realAds = ADS_ENABLED && Boolean(slot);
+  const realAds = isAdSlotEnabled(name);
 
-  const [adsConsent, setAdsConsent] = React.useState(false);
+  const adsConsent = React.useSyncExternalStore(
+    subscribeToAdsConsent,
+    getAdsConsent,
+    () => false,
+  );
   const insRef = React.useRef<HTMLModElement | null>(null);
-  const pushed = React.useRef(false);
+  const pushed = React.useRef<HTMLModElement | null>(null);
 
   React.useEffect(() => {
-    setAdsConsent(Boolean(readConsent()?.ads));
-    function onConsent(e: Event) {
-      const detail = (e as CustomEvent<ConsentChoice>).detail;
-      setAdsConsent(Boolean(detail?.ads));
-    }
-    window.addEventListener(CONSENT_UPDATED_EVENT, onConsent);
-    return () => window.removeEventListener(CONSENT_UPDATED_EVENT, onConsent);
-  }, []);
-
-  React.useEffect(() => {
-    if (!realAds || !adsConsent || pushed.current) return;
+    const ad = insRef.current;
+    if (!ad || pushed.current === ad) return;
     try {
       (window.adsbygoogle = window.adsbygoogle || []).push({});
-      pushed.current = true;
+      pushed.current = ad;
     } catch {
-      /* blocked or not ready — placeholder/empty space remains, no error */
+      /* AdSense is blocked or still loading. */
     }
   }, [realAds, adsConsent]);
 
-  const reserve: React.CSSProperties = { minHeight: fmt.minHeight };
+  if (!realAds) return null;
 
-  // Pre-approval: show a labelled placeholder so the final layout is visible.
-  if (!realAds) {
-    return (
-      <div
-        className={cn("mx-auto w-full max-w-3xl", className)}
-        role="complementary"
-        aria-label="Advertisement placeholder"
-      >
-        <div
-          style={reserve}
-          className="flex w-full items-center justify-center rounded-lg border border-dashed border-border bg-muted/40 text-xs font-medium uppercase tracking-wide text-muted-foreground"
-        >
-          {fmt.label} · reserved {fmt.minHeight}px
-        </div>
-      </div>
-    );
-  }
+  const reserve: React.CSSProperties = { minHeight: fmt.minHeight };
 
   // Live ads, but consent not yet granted: reserve space, render nothing.
   if (!adsConsent) {

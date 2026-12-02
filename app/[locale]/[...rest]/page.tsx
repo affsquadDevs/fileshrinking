@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { redirect, notFound } from "next/navigation";
-import { getTool, TOOLS, COMPANY_LINKS, LEGAL_LINKS } from "@/lib/site-config";
-import { POSTS } from "@/lib/blog/registry";
+import { getTool, TOOLS } from "@/lib/site-config";
 import { ToolPageLayout } from "@/components/tools/tool-page-layout";
 import { ContentPageLayout } from "@/components/content/page-layout";
 import { toolRenderer } from "@/lib/tools/tool-renderers";
 import { getToolContent } from "@/lib/i18n/content/tools";
-import { getContentPage, isContentPageSlug } from "@/lib/i18n/content/pages";
+import { CONTENT_PAGE_SLUGS, getContentPage, isContentPageSlug } from "@/lib/i18n/content/pages";
 import { buildMetadata } from "@/lib/seo/metadata";
 import {
   PREFIXED_LOCALES,
@@ -19,33 +18,14 @@ import { getT } from "@/lib/i18n/messages";
 
 /**
  * Localized non-home, non-blog routes. Renders translated tool pages and
- * static content pages (legal, about) when available; otherwise 308-redirects
- * to the English equivalent so links never break.
+ * static content pages when available. Known pages without a translation
+ * redirect temporarily to English and unknown paths return a 404.
  */
-function englishPaths(): string[][] {
-  const paths: string[][] = [
-    ...TOOLS.map((t) => [t.slug]),
-    ...COMPANY_LINKS.map((l) => l.href.replace(/^\//, "").split("/")),
-    ...LEGAL_LINKS.map((l) => l.href.replace(/^\//, "").split("/")),
-    ...POSTS.map((p) => ["blog", p.slug]),
-  ];
-  const seen = new Set<string>();
-  return paths.filter((segs) => {
-    // Blog routes have dedicated app/[locale]/blog/* routes — exclude here.
-    if (segs[0] === "blog") return false;
-    const key = segs.join("/");
-    return seen.has(key) ? false : (seen.add(key), true);
-  });
-}
-
 export function generateStaticParams() {
-  const params: { locale: string; rest: string[] }[] = [];
-  for (const locale of PREFIXED_LOCALES) {
-    for (const rest of englishPaths()) {
-      params.push({ locale, rest });
-    }
-  }
-  return params;
+  const slugs = [...TOOLS.map(({ slug }) => slug), ...CONTENT_PAGE_SLUGS];
+  return PREFIXED_LOCALES.flatMap((locale) =>
+    slugs.map((slug) => ({ locale, rest: [slug] })),
+  );
 }
 
 type Resolved =
@@ -139,5 +119,9 @@ export default async function LocalizedCatchAll({
     );
   }
 
-  redirect("/" + rest.join("/"));
+  const [slug] = rest;
+  if (rest.length === 1 && (getTool(slug) || isContentPageSlug(slug))) {
+    redirect(`/${slug}`);
+  }
+  notFound();
 }

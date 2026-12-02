@@ -8,9 +8,8 @@ fabricated is presented to users.
 ## 1. Identity & E-E-A-T (required for AdSense + trust)
 - `lib/site-config.ts` → `SITE.publisher`, `SITE.authorName`, `SITE.contactEmail`,
   `SITE.social` (real Twitter/GitHub/etc. URLs for `Organization.sameAs`).
-- `lib/blog/authors.ts` → replace the author names/bios with **real named people**
-  (the blog and About page reference these). Genuine authorship is a core E-E-A-T
-  signal.
+- `lib/blog/authors.ts` → articles use the FileShrinking team byline. Add named
+  bylines when you have verified author names, bios, and publishing attribution.
 - `app/about/page.tsx` → add real maintainer details if you want named bios.
 
 ## 2. Legal (required)
@@ -34,15 +33,14 @@ fabricated is presented to users.
   - Set `ADSENSE_LOADER_ENABLED = true` when you're ready to apply (loads
     `adsbygoogle.js`, still consent-gated).
   - After approval, fill `AD_SLOTS` with real ad-unit IDs and set
-    `ADS_ENABLED = true`. Until then, correctly-sized labelled placeholders render
-    so the layout is final (zero CLS).
+    `ADS_ENABLED = true`. Configured placements reserve space for their ad size.
 - Publisher id (`ca-pub-2980943706375055`) and `public/ads.txt` are already wired.
 
 ## 5. Already wired (no action needed)
 - GTM container `GTM-MNLGFCTM`, Consent Mode v2 defaults (denied before GTM).
 - `sitemap.xml`, `robots.txt`, `manifest.webmanifest`, canonical URLs,
-  JSON-LD (Organization, WebSite+SearchAction, WebApplication, BreadcrumbList,
-  HowTo, FAQPage, BlogPosting, Person).
+  JSON-LD (Organization, WebSite, WebApplication, BreadcrumbList, HowTo, FAQPage,
+  BlogPosting).
 - `/compress-pdf` → `/pdf-compressor` 301-style permanent redirect.
 - Security headers + production CSP (tuned for GTM/AdSense/WASM).
 - OG image + PWA icons in `/public` (replace with your own branding if desired).

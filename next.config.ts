@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { LOCALES, localizePath } from "./lib/i18n/config";
+import { ROUTE_ALIASES } from "./lib/site-config";
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -42,10 +44,13 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   async redirects() {
-    return [
-      // Canonical alias: /compress-pdf -> /pdf-compressor
-      { source: "/compress-pdf", destination: "/pdf-compressor", permanent: true },
-    ];
+    return Object.entries(ROUTE_ALIASES).flatMap(([alias, canonical]) =>
+      LOCALES.map((locale) => ({
+        source: localizePath(alias, locale),
+        destination: localizePath(canonical, locale),
+        permanent: true,
+      })),
+    );
   },
   async headers() {
     return [

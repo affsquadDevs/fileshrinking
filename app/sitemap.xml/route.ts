@@ -25,14 +25,11 @@ export function GET(): Response {
             `    <xhtml:link rel="alternate" hreflang="${xmlEscape(hreflang)}" href="${xmlEscape(href)}" />`,
         )
         .join("\n");
-      const lastmod = e.lastModified.toISOString().slice(0, 10);
       return [
         "  <url>",
         `    <loc>${xmlEscape(e.url)}</loc>`,
+        ...(e.lastModified ? [`    <lastmod>${xmlEscape(e.lastModified)}</lastmod>`] : []),
         alts,
-        `    <lastmod>${lastmod}</lastmod>`,
-        `    <changefreq>${e.changeFrequency}</changefreq>`,
-        `    <priority>${e.priority.toFixed(1)}</priority>`,
         "  </url>",
       ].join("\n");
     })

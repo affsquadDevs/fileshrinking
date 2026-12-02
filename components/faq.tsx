@@ -11,11 +11,6 @@ export interface FaqItem {
   a: React.ReactNode;
 }
 
-/**
- * Reusable FAQ accordion. Pair with FAQPage JSON-LD (lib/seo/schema.ts) on
- * pages that use it. Encapsulates the Base UI accordion API so callers only
- * pass data.
- */
 export function FAQ({
   items,
   className,
@@ -28,6 +23,7 @@ export function FAQ({
   return (
     <Accordion
       multiple
+      keepMounted
       defaultValue={defaultOpenFirst ? ["faq-0"] : []}
       className={className}
     >

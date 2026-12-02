@@ -20,6 +20,7 @@ export const en = {
     lastUpdated: "Last updated {date}",
     faqHeading: "Frequently asked questions",
     relatedHeading: "Related tools",
+    relatedGuides: "Related guides",
     advertisement: "Advertisement",
   },
   nav: {
@@ -119,7 +120,7 @@ export const en = {
     widthPx: "Width (px)",
     heightPx: "Height (px)",
     keepAspect: "Keep aspect ratio",
-    imageDropHint: "JPEG, PNG, WebP, AVIF and GIF supported.",
+    inputFormats: "Supported formats: {formats}.",
     heicDropHint: "HEIC & HEIF photos (.heic, .heif) — convert to JPG, WebP or AVIF.",
   },
   pages: {

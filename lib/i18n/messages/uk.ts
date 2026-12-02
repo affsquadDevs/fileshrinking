@@ -13,6 +13,7 @@ export const uk: Messages = {
     lastUpdated: "Оновлено {date}",
     faqHeading: "Поширені запитання",
     relatedHeading: "Схожі інструменти",
+    relatedGuides: "Пов’язані посібники",
     advertisement: "Реклама",
   },
   nav: {
@@ -112,7 +113,7 @@ export const uk: Messages = {
     widthPx: "Ширина (px)",
     heightPx: "Висота (px)",
     keepAspect: "Зберігати співвідношення сторін",
-    imageDropHint: "Підтримуються JPEG, PNG, WebP, AVIF та GIF.",
+    inputFormats: "Підтримувані формати: {formats}.",
     heicDropHint: "Фото HEIC і HEIF (.heic, .heif) — конвертуйте у JPG, WebP або AVIF.",
   },
   pages: {

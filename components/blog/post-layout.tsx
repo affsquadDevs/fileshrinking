@@ -5,8 +5,9 @@ import { Container } from "@/components/layout/container";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { Prose } from "@/components/content/prose";
 import { AdUnit } from "@/components/ads/ad-unit";
+import { isAdSlotEnabled } from "@/lib/ads-config";
 import { JsonLd } from "@/components/seo/json-ld";
-import { blogPostingSchema, breadcrumbSchema, personSchema } from "@/lib/seo/schema";
+import { blogPostingSchema, breadcrumbSchema } from "@/lib/seo/schema";
 import { getAuthor } from "@/lib/blog/authors";
 import type { BlogPost } from "@/lib/blog/types";
 import {
@@ -74,7 +75,7 @@ export function PostLayout({
             <span className="font-medium text-foreground">{author.name}</span>
             <span className="inline-flex items-center gap-1.5">
               <CalendarClock className="size-3.5" aria-hidden="true" />
-              {published}
+              <time dateTime={post.datePublished}>{published}</time>
               {modified && modified !== published
                 ? ` · ${t("blog.updatedOn", { date: modified })}`
                 : ""}
@@ -90,9 +91,9 @@ export function PostLayout({
           <Content />
         </Prose>
 
-        <div className="my-10">
-          <AdUnit name="inArticle" />
-        </div>
+        {isAdSlotEnabled("inArticle") && (
+          <AdUnit name="inArticle" className="my-10" />
+        )}
 
         {/* Author bio (E-E-A-T) */}
         <aside className="mt-12 rounded-xl border border-border bg-muted/30 p-6">
@@ -123,18 +124,13 @@ export function PostLayout({
           blogPostingSchema({
             title: post.title,
             description: post.description,
-            slug: post.slug,
+            url: lp(`/blog/${post.slug}`),
+            language: LOCALE_META[locale].bcp47,
             datePublished: post.datePublished,
             dateModified: post.dateModified,
-            authorName: author.name,
-            authorUrl: "/about",
+            author,
+            authorUrl: lp("/about"),
             image: post.image,
-          }),
-          personSchema({
-            name: author.name,
-            description: author.bio,
-            url: "/about",
-            sameAs: author.sameAs,
           }),
           breadcrumbSchema([
             { name: t("common.home"), url: lp("/") },

@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentPageLayout } from "@/components/content/page-layout";
 import { buildMetadata } from "@/lib/seo/metadata";
-import { JsonLd } from "@/components/seo/json-ld";
-import { organizationSchema, personSchema } from "@/lib/seo/schema";
 
 export const metadata: Metadata = buildMetadata({
   title: "About FileShrinking",
@@ -134,18 +132,6 @@ export default function Page() {
         <a href="mailto:hello@fileshrinking.com">hello@fileshrinking.com</a>. We
         read everything and use your feedback to decide what to improve.
       </p>
-
-      <JsonLd
-        data={[
-          organizationSchema(),
-          personSchema({
-            name: "The FileShrinking Team",
-            description:
-              "The independent team of web developers who build and maintain FileShrinking, a free, privacy-first, 100% in-browser file compression toolkit.",
-            url: "/about",
-          }),
-        ]}
-      />
     </ContentPageLayout>
   );
 }

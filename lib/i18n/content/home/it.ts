@@ -1,12 +1,12 @@
 import type { HomeContent } from "@/lib/i18n/content/home";
 
 export const content: HomeContent = {
-  metaTitle: "FileShrinking — Compressione file privata nel browser",
+  metaTitle: "Compressore di file online gratuito",
   metaDescription:
-    "Comprimi immagini, PDF, video e audio gratis nel tuo browser. I file non lasciano mai il dispositivo. Nessun caricamento, registrazione o limite.",
+    "Comprimi immagini, PDF, video e audio gratis nel browser. Riduci le dimensioni dei file senza caricarli online o creare un account.",
   hero: {
     badge: "Nessun caricamento · I file restano sul tuo dispositivo",
-    titleLead: "Riduci qualsiasi file,",
+    titleLead: "Comprimi i file",
     titleHighlight: "direttamente nel tuo browser",
     subtitle:
       "Compressione gratuita e attenta alla privacy per immagini, PDF, video e audio. I tuoi file vengono elaborati interamente sul tuo dispositivo: nulla viene mai caricato.",
@@ -16,7 +16,7 @@ export const content: HomeContent = {
   },
   popular: "Popolari:",
   toolsEyebrow: "Tutti gli strumenti che ti servono",
-  toolsTitle: "Comprimi e converti qualsiasi file",
+  toolsTitle: "Strumenti per immagini, PDF, video e audio",
   toolsDescription:
     "Uno strumento dedicato per ogni formato: ognuno funziona in locale e mostra con chiarezza le dimensioni prima e dopo.",
   viewAll: "Vedi tutti",

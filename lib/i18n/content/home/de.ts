@@ -1,12 +1,12 @@
 import type { HomeContent } from "@/lib/i18n/content/home";
 
 export const content: HomeContent = {
-  metaTitle: "FileShrinking — Gratis Dateien komprimieren im Browser",
+  metaTitle: "Dateien kostenlos online komprimieren",
   metaDescription:
-    "Komprimiere Bilder, PDFs, Video und Audio kostenlos — komplett im Browser. Deine Dateien verlassen nie dein Gerät. Kein Upload, keine Anmeldung, keine Limits.",
+    "Komprimiere Bilder, PDFs, Videos und Audiodateien kostenlos im Browser. Deine Dateien bleiben auf deinem Gerät. Ohne Upload und Anmeldung.",
   hero: {
     badge: "Kein Upload · Dateien bleiben auf deinem Gerät",
-    titleLead: "Verkleinere jede Datei,",
+    titleLead: "Komprimiere Dateien",
     titleHighlight: "direkt in deinem Browser",
     subtitle:
       "Kostenlose, datenschutzorientierte Komprimierung für Bilder, PDFs, Video und Audio. Deine Dateien werden komplett auf deinem Gerät verarbeitet — nichts wird jemals hochgeladen.",
@@ -16,7 +16,7 @@ export const content: HomeContent = {
   },
   popular: "Beliebt:",
   toolsEyebrow: "Jedes Werkzeug, das du brauchst",
-  toolsTitle: "Jede Datei komprimieren und konvertieren",
+  toolsTitle: "Tools für Bilder, PDFs, Video und Audio",
   toolsDescription:
     "Ein spezialisiertes Werkzeug für jedes Format — jedes läuft lokal und zeigt klar die Größe vorher und nachher an.",
   viewAll: "Alle ansehen",

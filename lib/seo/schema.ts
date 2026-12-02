@@ -5,6 +5,7 @@
  * canonical domain for cross-referencing between entities.
  */
 import { SITE } from "@/lib/site-config";
+import type { Author } from "@/lib/blog/types";
 
 export function abs(path = "/"): string {
   if (path.startsWith("http")) return path;
@@ -44,14 +45,6 @@ export function websiteSchema() {
     description: SITE.description,
     publisher: { "@id": ORG_ID },
     inLanguage: "en",
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: `${SITE.url}/blog?q={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
   };
 }
 
@@ -78,6 +71,7 @@ export function softwareApplicationSchema(opts: {
   name: string;
   description: string;
   url: string;
+  language?: string;
 }) {
   return {
     "@context": "https://schema.org",
@@ -85,6 +79,7 @@ export function softwareApplicationSchema(opts: {
     name: opts.name,
     description: opts.description,
     url: abs(opts.url),
+    inLanguage: opts.language,
     applicationCategory: "MultimediaApplication",
     operatingSystem: "Any (web browser)",
     browserRequirements: "Requires a modern browser with WebAssembly support",
@@ -145,47 +140,32 @@ export function faqSchema(items: FaqEntry[]) {
 export function blogPostingSchema(opts: {
   title: string;
   description: string;
-  slug: string;
+  url: string;
+  language: string;
   datePublished: string;
   dateModified?: string;
-  authorName: string;
-  authorUrl?: string;
+  author: Pick<Author, "name" | "type">;
+  authorUrl: string;
   image?: string;
 }) {
+  const url = abs(opts.url);
   return {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
+    "@id": `${url}#article`,
     headline: opts.title,
     description: opts.description,
-    url: abs(`/blog/${opts.slug}`),
-    mainEntityOfPage: { "@type": "WebPage", "@id": abs(`/blog/${opts.slug}`) },
+    url,
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
+    inLanguage: opts.language,
     datePublished: opts.datePublished,
     dateModified: opts.dateModified ?? opts.datePublished,
     image: opts.image ? abs(opts.image) : abs("/og/default.png"),
     author: {
-      "@type": "Person",
-      name: opts.authorName,
-      ...(opts.authorUrl ? { url: abs(opts.authorUrl) } : {}),
+      "@type": opts.author.type,
+      name: opts.author.name,
+      url: abs(opts.authorUrl),
     },
     publisher: { "@id": ORG_ID },
-  };
-}
-
-export function personSchema(opts: {
-  name: string;
-  description: string;
-  url?: string;
-  image?: string;
-  sameAs?: string[];
-}) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "Person",
-    name: opts.name,
-    description: opts.description,
-    ...(opts.url ? { url: abs(opts.url) } : {}),
-    ...(opts.image ? { image: abs(opts.image) } : {}),
-    worksFor: { "@id": ORG_ID },
-    ...(opts.sameAs ? { sameAs: opts.sameAs } : {}),
   };
 }

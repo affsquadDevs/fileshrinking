@@ -11,7 +11,7 @@ export default function NotFound() {
   const t = getT(DEFAULT_LOCALE);
   const featured = TOOLS.filter((tool) => tool.isHub);
   return (
-    <Container className="py-16 lg:py-24">
+    <Container lang={DEFAULT_LOCALE} className="py-16 lg:py-24">
       <div className="mx-auto max-w-2xl text-center">
         <p className="text-sm font-semibold uppercase tracking-wide text-brand">
           {t("notFound.code")}

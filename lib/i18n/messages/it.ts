@@ -13,6 +13,7 @@ export const it: Messages = {
     lastUpdated: "Ultimo aggiornamento {date}",
     faqHeading: "Domande frequenti",
     relatedHeading: "Strumenti correlati",
+    relatedGuides: "Guide correlate",
     advertisement: "Pubblicità",
   },
   nav: {
@@ -112,7 +113,7 @@ export const it: Messages = {
     widthPx: "Larghezza (px)",
     heightPx: "Altezza (px)",
     keepAspect: "Mantieni proporzioni",
-    imageDropHint: "Supportati JPEG, PNG, WebP, AVIF e GIF.",
+    inputFormats: "Formati supportati: {formats}.",
     heicDropHint: "Foto HEIC e HEIF (.heic, .heif): converti in JPG, WebP o AVIF.",
   },
   pages: {

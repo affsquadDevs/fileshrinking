@@ -1,9 +1,7 @@
 /**
  * AdSense configuration. Publisher id is pre-supplied and wired. Ad-unit slot
- * IDs are created in the AdSense dashboard AFTER approval — until then every
- * <AdUnit /> renders a correctly-sized, labelled placeholder so the layout is
- * final and CLS stays at zero. Flip ADS_ENABLED to true and fill the slot map
- * once you have real unit IDs.
+ * IDs are created in the AdSense dashboard after approval. Fill the slot map
+ * and enable ads when real unit IDs are available.
  *
  * Do NOT apply for AdSense until the site is fully populated with real content
  * and the legal pages are live — a half-built site fails review.
@@ -22,8 +20,7 @@ export const ADSENSE_LOADER_ENABLED = false;
 
 /**
  * Master switch for rendering real ad units. Keep false until you have
- * approved ad-unit slot IDs; placeholders render in their place so spacing is
- * identical when you switch it on.
+ * approved ad-unit slot IDs.
  */
 export const ADS_ENABLED = false;
 
@@ -41,7 +38,11 @@ export const AD_SLOTS = {
 
 export type AdSlotName = keyof typeof AD_SLOTS;
 
-/** Reserved dimensions per placement — used for placeholders and CLS reservation. */
+export function isAdSlotEnabled(name: AdSlotName): boolean {
+  return ADS_ENABLED && Boolean(AD_SLOTS[name]);
+}
+
+/** Reserved dimensions for active placements to reduce layout shift. */
 export const AD_FORMATS: Record<
   AdSlotName,
   { minHeight: number; label: string }

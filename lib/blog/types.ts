@@ -3,11 +3,9 @@ import type { ComponentType } from "react";
 export interface Author {
   id: string;
   name: string;
+  type: "Organization" | "Person";
   role: string;
   bio: string;
-  /** Optional avatar path under /public. */
-  avatar?: string;
-  sameAs?: string[];
 }
 
 export interface BlogPostMeta {
