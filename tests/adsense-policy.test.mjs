@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isProductionTagBuild } from "../lib/production-tag-policy.ts";
+import { isAdSenseProductionBuild } from "../lib/adsense-policy.ts";
 
 const production = {
   NODE_ENV: "production",
@@ -11,8 +11,8 @@ const production = {
   VERCEL_GIT_COMMIT_REF: "main",
 };
 
-test("enables production tags for the FileShrinking production build", () => {
-  assert.equal(isProductionTagBuild(production), true);
+test("allows AdSense for the FileShrinking production build", () => {
+  assert.equal(isAdSenseProductionBuild(production), true);
 });
 
 const rejectedBuilds = {
@@ -20,7 +20,7 @@ const rejectedBuilds = {
   "local production": { NODE_ENV: "production" },
   "local build with a public override": {
     NODE_ENV: "production",
-    NEXT_PUBLIC_PRODUCTION_TAGS_ENABLED: "true",
+    NEXT_PUBLIC_ADSENSE_PRODUCTION_BUILD: "true",
   },
   "branch or PR preview": {
     ...production,
@@ -34,7 +34,7 @@ const rejectedBuilds = {
 };
 
 for (const [name, env] of Object.entries(rejectedBuilds)) {
-  test(`disables production tags for ${name}`, () => {
-    assert.equal(isProductionTagBuild(env), false);
+  test(`blocks AdSense for ${name}`, () => {
+    assert.equal(isAdSenseProductionBuild(env), false);
   });
 }

@@ -7,13 +7,13 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { Toaster } from "@/components/ui/sonner";
 import { ConsentModeScript } from "@/components/consent/consent-mode-script";
-import { GtmScript } from "@/components/analytics/gtm";
+import { GtmScript, GtmNoScript } from "@/components/analytics/gtm";
 import { AdSenseLoader } from "@/components/analytics/adsense-loader";
 import { ConsentBanner } from "@/components/consent/consent-banner";
 import { SiteJsonLd } from "@/components/seo/site-json-ld";
 import { DocumentBody, SkipToContent } from "@/components/i18n/document-body";
 import { DEFAULT_LOCALE } from "@/lib/i18n/config";
-import { PRODUCTION_TAGS_ENABLED } from "@/lib/production-tag-policy";
+import { ADSENSE_PRODUCTION_BUILD } from "@/lib/adsense-policy";
 import { SITE } from "@/lib/site-config";
 
 export const metadata: Metadata = {
@@ -51,6 +51,8 @@ export default function RootLayout({
         <GtmScript />
       </head>
       <DocumentBody>
+        {/* GTM noscript fallback — first child of <body> per Google spec. */}
+        <GtmNoScript />
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
@@ -66,7 +68,7 @@ export default function RootLayout({
           <Toaster richColors closeButton position="bottom-right" />
           <ConsentBanner />
           {/* AdSense library — injected only after ads consent is granted. */}
-          {PRODUCTION_TAGS_ENABLED && <AdSenseLoader />}
+          {ADSENSE_PRODUCTION_BUILD && <AdSenseLoader />}
         </ThemeProvider>
         <SiteJsonLd />
       </DocumentBody>

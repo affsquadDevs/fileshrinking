@@ -1,8 +1,8 @@
-export const PRODUCTION_TAG_ORIGIN = "https://fileshrinking.com";
+const ADSENSE_ORIGIN = "https://fileshrinking.com";
 
 const PRODUCTION_VERCEL_PROJECT_ID = "prj_ImNbPCJmceajXhsFilAMqiCVa5Nr";
 
-export function isProductionTagBuild(env: NodeJS.ProcessEnv): boolean {
+export function isAdSenseProductionBuild(env: NodeJS.ProcessEnv): boolean {
   return (
     env.NODE_ENV === "production" &&
     env.VERCEL === "1" &&
@@ -13,13 +13,13 @@ export function isProductionTagBuild(env: NodeJS.ProcessEnv): boolean {
   );
 }
 
-export const PRODUCTION_TAGS_ENABLED =
-  process.env.NEXT_PUBLIC_PRODUCTION_TAGS_ENABLED === "true";
+export const ADSENSE_PRODUCTION_BUILD =
+  process.env.NEXT_PUBLIC_ADSENSE_PRODUCTION_BUILD === "true";
 
-export function canLoadProductionTags(): boolean {
+export function canLoadAdSense(): boolean {
   return (
-    PRODUCTION_TAGS_ENABLED &&
+    ADSENSE_PRODUCTION_BUILD &&
     typeof window !== "undefined" &&
-    window.location.origin === PRODUCTION_TAG_ORIGIN
+    window.location.origin === ADSENSE_ORIGIN
   );
 }

@@ -7,7 +7,7 @@ import {
   type ConsentChoice,
 } from "@/lib/consent";
 import { ADSENSE_CLIENT, ADSENSE_LOADER_ENABLED } from "@/lib/ads-config";
-import { canLoadProductionTags } from "@/lib/production-tag-policy";
+import { canLoadAdSense } from "@/lib/adsense-policy";
 
 const SCRIPT_ID = "adsbygoogle-js";
 
@@ -18,7 +18,7 @@ const SCRIPT_ID = "adsbygoogle-js";
  */
 export function AdSenseLoader() {
   React.useEffect(() => {
-    if (!ADSENSE_LOADER_ENABLED || !canLoadProductionTags()) return;
+    if (!ADSENSE_LOADER_ENABLED || !canLoadAdSense()) return;
 
     function inject() {
       if (document.getElementById(SCRIPT_ID)) return;

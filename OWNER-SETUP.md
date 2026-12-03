@@ -35,8 +35,8 @@ fabricated is presented to users.
   - After approval, fill `AD_SLOTS` with real ad-unit IDs and set
     `ADS_ENABLED = true`. Configured placements reserve space for their ad size.
 - Publisher id (`ca-pub-2980943706375055`) and `public/ads.txt` are already wired.
-- AdSense and the remotely managed GTM container can load only from the
-  production Vercel project’s `main` build on `https://fileshrinking.com`.
+- AdSense can load only from the production Vercel project’s `main` build on
+  `https://fileshrinking.com`.
   `www.fileshrinking.com` redirects to the apex.
 
 ## 5. Already wired (no action needed)

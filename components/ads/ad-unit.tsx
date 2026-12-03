@@ -14,16 +14,16 @@ import {
   readConsent,
   type ConsentChoice,
 } from "@/lib/consent";
-import { canLoadProductionTags } from "@/lib/production-tag-policy";
+import { canLoadAdSense } from "@/lib/adsense-policy";
 
 let sessionAdsConsent = false;
 
 function getAdsConsent() {
-  return canLoadProductionTags() && (readConsent()?.ads ?? sessionAdsConsent);
+  return canLoadAdSense() && (readConsent()?.ads ?? sessionAdsConsent);
 }
 
 function subscribeToAdsConsent(notify: () => void) {
-  if (!canLoadProductionTags()) return () => {};
+  if (!canLoadAdSense()) return () => {};
 
   function onConsent(event: Event) {
     sessionAdsConsent = Boolean((event as CustomEvent<ConsentChoice>).detail?.ads);
