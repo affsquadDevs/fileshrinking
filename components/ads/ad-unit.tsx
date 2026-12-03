@@ -14,14 +14,17 @@ import {
   readConsent,
   type ConsentChoice,
 } from "@/lib/consent";
+import { canLoadAdSense } from "@/lib/adsense-policy";
 
 let sessionAdsConsent = false;
 
 function getAdsConsent() {
-  return readConsent()?.ads ?? sessionAdsConsent;
+  return canLoadAdSense() && (readConsent()?.ads ?? sessionAdsConsent);
 }
 
 function subscribeToAdsConsent(notify: () => void) {
+  if (!canLoadAdSense()) return () => {};
+
   function onConsent(event: Event) {
     sessionAdsConsent = Boolean((event as CustomEvent<ConsentChoice>).detail?.ads);
     notify();

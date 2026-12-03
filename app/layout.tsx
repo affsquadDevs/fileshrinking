@@ -13,6 +13,7 @@ import { ConsentBanner } from "@/components/consent/consent-banner";
 import { SiteJsonLd } from "@/components/seo/site-json-ld";
 import { DocumentBody, SkipToContent } from "@/components/i18n/document-body";
 import { DEFAULT_LOCALE } from "@/lib/i18n/config";
+import { ADSENSE_PRODUCTION_BUILD } from "@/lib/adsense-policy";
 import { SITE } from "@/lib/site-config";
 
 export const metadata: Metadata = {
@@ -67,7 +68,7 @@ export default function RootLayout({
           <Toaster richColors closeButton position="bottom-right" />
           <ConsentBanner />
           {/* AdSense library — injected only after ads consent is granted. */}
-          <AdSenseLoader />
+          {ADSENSE_PRODUCTION_BUILD && <AdSenseLoader />}
         </ThemeProvider>
         <SiteJsonLd />
       </DocumentBody>
