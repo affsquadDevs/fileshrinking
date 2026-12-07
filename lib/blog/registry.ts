@@ -6,6 +6,7 @@ import type { BlogPost, BlogPostModule } from "@/lib/blog/types";
 import * as lossyVsLossless from "@/components/blog/posts/lossy-vs-lossless";
 import * as jpegVsPngVsWebpVsAvif from "@/components/blog/posts/jpeg-vs-png-vs-webp-vs-avif";
 import * as compressImagesWithoutLosingQuality from "@/components/blog/posts/compress-images-without-losing-quality";
+import * as compressPdfForIrcc from "@/components/blog/posts/compress-pdf-for-ircc";
 import * as whyIsMyPdfSoBig from "@/components/blog/posts/why-is-my-pdf-so-big";
 import * as howToCompressVideoForEmailAndWeb from "@/components/blog/posts/how-to-compress-video-for-email-and-web";
 import * as bestImageFormatsForTheWeb2026 from "@/components/blog/posts/best-image-formats-for-the-web-2026";
@@ -20,6 +21,7 @@ const MODULES: BlogPostModule[] = [
   jpegVsPngVsWebpVsAvif,
   compressImagesWithoutLosingQuality,
   whyIsMyPdfSoBig,
+  compressPdfForIrcc,
   howToCompressVideoForEmailAndWeb,
   bestImageFormatsForTheWeb2026,
   whatIsWebp,
