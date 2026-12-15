@@ -19,6 +19,8 @@ import * as howToReducePdfFileSizeForEmailAttachments from "@/components/blog/po
 import * as whatIsBitrateAndHowItAffectsFileSize from "@/components/blog/posts/what-is-bitrate-and-how-it-affects-file-size";
 import * as howToBatchCompressManyImagesAtOnce from "@/components/blog/posts/how-to-batch-compress-many-images-at-once";
 import * as whyIsMyPhoneVideoSoLarge from "@/components/blog/posts/why-is-my-phone-video-so-large";
+import * as howToCompressGifsAndWhenToUseVideoInstead from "@/components/blog/posts/how-to-compress-gifs-and-when-to-use-video-instead";
+import * as howToCompressFilesForEmailAttachmentLimits from "@/components/blog/posts/how-to-compress-files-for-email-attachment-limits";
 
 const MODULES: BlogPostModule[] = [
   lossyVsLossless,
@@ -37,6 +39,8 @@ const MODULES: BlogPostModule[] = [
   whatIsBitrateAndHowItAffectsFileSize,
   howToBatchCompressManyImagesAtOnce,
   whyIsMyPhoneVideoSoLarge,
+  howToCompressGifsAndWhenToUseVideoInstead,
+  howToCompressFilesForEmailAttachmentLimits,
 ].map((m) => m as unknown as BlogPostModule);
 
 export const POSTS: BlogPost[] = MODULES.map((m) => ({
