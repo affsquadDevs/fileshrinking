@@ -27,6 +27,8 @@ import * as howToCompressFilesForOnlineFormsAndUploads from "@/components/blog/p
 import * as whyIsMyScannedDocumentSoLarge from "@/components/blog/posts/why-is-my-scanned-document-so-large";
 import * as howToCompressImagesForFasterEmailNewsletters from "@/components/blog/posts/how-to-compress-images-for-faster-email-newsletters";
 import * as howToCompressFilesForWhatsappAndMessagingApps from "@/components/blog/posts/how-to-compress-files-for-whatsapp-and-messaging-apps";
+import * as howToChooseVideoResolutionAndFpsForSmallerFiles from "@/components/blog/posts/how-to-choose-video-resolution-and-fps-for-smaller-files";
+import * as howToPasswordProtectAndSecureAPdf from "@/components/blog/posts/how-to-password-protect-and-secure-a-pdf";
 
 const MODULES: BlogPostModule[] = [
   lossyVsLossless,
@@ -53,6 +55,8 @@ const MODULES: BlogPostModule[] = [
   whyIsMyScannedDocumentSoLarge,
   howToCompressImagesForFasterEmailNewsletters,
   howToCompressFilesForWhatsappAndMessagingApps,
+  howToChooseVideoResolutionAndFpsForSmallerFiles,
+  howToPasswordProtectAndSecureAPdf,
 ].map((m) => m as unknown as BlogPostModule);
 
 export const POSTS: BlogPost[] = MODULES.map((m) => ({
