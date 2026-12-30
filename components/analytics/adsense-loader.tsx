@@ -7,6 +7,7 @@ import { canLoadAdSense } from "@/lib/adsense-policy";
 import {
   agreesWithAutoAdsConsentMode,
   AUTO_ADS_CMP_ANALYTICS_GRANTED,
+  AUTO_ADS_CMP_REOPENING,
   AUTO_ADS_REGION_ENDPOINT,
   hasReturningAutoAdsConsent,
   isAutoAdsArticle,
@@ -24,8 +25,12 @@ function pageKey(url: URL) {
   return `${url.origin}${url.pathname}${url.search}`;
 }
 
-function hasTagManager() {
-  return Boolean(document.querySelector('script[src^="https://www.googletagmanager.com/gtm.js?"]'));
+function hasAnalyticsTag() {
+  return Boolean(document.querySelector('script[src^="https://www.googletagmanager.com/"], script[src^="https://www.google-analytics.com/"]'));
+}
+
+function analyticsVetoActive() {
+  return window.__fsAnalyticsVeto === true && !hasAnalyticsTag();
 }
 
 export function AdSenseLoader() {
@@ -51,6 +56,7 @@ export function AdSenseLoader() {
     let tagLoaded = false;
     let resumed = false;
     let leaving = false;
+    let reopeningCmp = false;
     let sawNewDecision = false;
     let tcfGrant = false;
     let consentModeReady = false;
@@ -98,7 +104,7 @@ export function AdSenseLoader() {
       const queue = window.adsbygoogle;
       if (!active || leaving || resumed || sawNewDecision || !currentPage() || !tagLoaded ||
           !choice?.ads || !tcfGrant || !consentModeReady || !queue) return;
-      if (!agreesWithAutoAdsConsentMode(consentModeValues(), choice.analytics)) return;
+      if (!agreesWithAutoAdsConsentMode(consentModeValues(), choice.analytics, analyticsVetoActive())) return;
 
       resumed = true;
       queue.pauseAdRequests = 0;
@@ -125,7 +131,7 @@ export function AdSenseLoader() {
           tcfGrant = success && hasReturningAutoAdsConsent(data);
           if (resumed && (!tcfGrant || sawNewDecision)) {
             pause();
-            if (status !== "cmpuishown") resetDocument();
+            if (status === "useractioncomplete" || (!reopeningCmp && status !== "cmpuishown")) resetDocument();
             return;
           }
           resumeIfAllowed();
@@ -136,12 +142,12 @@ export function AdSenseLoader() {
         consentModeReady = true;
         const choice = readConsent();
         const values = consentModeValues();
-        if (resumed && !agreesWithAutoAdsConsentMode(values, choice?.analytics ?? false)) {
+        if (resumed && !agreesWithAutoAdsConsentMode(values, choice?.analytics ?? false, analyticsVetoActive())) {
           pause();
           if (!sawNewDecision) resetDocument();
           return;
         }
-        if (values?.analyticsStoragePurposeConsentStatus === 1) {
+        if (choice?.analytics && values?.analyticsStoragePurposeConsentStatus === 1) {
           window.dispatchEvent(new Event(AUTO_ADS_CMP_ANALYTICS_GRANTED));
         }
         resumeIfAllowed();
@@ -153,7 +159,7 @@ export function AdSenseLoader() {
 
       // Entering an article from a file tool requires a fresh document before
       // any third-party code can see the page.
-      if (documentKey !== pageKey(article) || (!readConsent()?.analytics && hasTagManager())) {
+      if (documentKey !== pageKey(article) || (!readConsent()?.analytics && hasAnalyticsTag())) {
         resetDocument();
         return;
       }
@@ -169,7 +175,7 @@ export function AdSenseLoader() {
         });
         const latest = readConsent();
         if (region.status !== 204 || !active || leaving || !currentPage() || !latest?.ads ||
-            (!latest.analytics && hasTagManager()) || window.adsbygoogle ||
+            (!latest.analytics && hasAnalyticsTag()) || window.adsbygoogle ||
             document.querySelector(`script[src^="${ADSENSE_SCRIPT}"]`)) return;
 
         initialized = true;
@@ -198,8 +204,8 @@ export function AdSenseLoader() {
 
     function onChoice() {
       const choice = readConsent();
-      if (initialized && (!choice?.ads || (!choice.analytics && hasTagManager()) ||
-          (resumed && !agreesWithAutoAdsConsentMode(consentModeValues(), choice.analytics)))) {
+      if (initialized && (!choice?.ads || (!choice.analytics && hasAnalyticsTag()) ||
+          (resumed && !agreesWithAutoAdsConsentMode(consentModeValues(), choice.analytics, analyticsVetoActive())))) {
         resetDocument();
         return;
       }
@@ -210,12 +216,19 @@ export function AdSenseLoader() {
       if (event.key === CONSENT_STORAGE_KEY || event.key === null) onChoice();
     }
 
+    function onCmpReopening() {
+      reopeningCmp = true;
+      sawNewDecision = true;
+      pause();
+    }
+
     function onPageShow(event: PageTransitionEvent) {
       if (event.persisted && initialized) resetDocument();
     }
 
     navigation.addEventListener("navigate", navigate);
     window.addEventListener(CONSENT_UPDATED_EVENT, onChoice);
+    window.addEventListener(AUTO_ADS_CMP_REOPENING, onCmpReopening);
     window.addEventListener("storage", onStorage);
     window.addEventListener("pagehide", pause);
     window.addEventListener("pageshow", onPageShow);
@@ -228,6 +241,7 @@ export function AdSenseLoader() {
       pause();
       navigation.removeEventListener("navigate", navigate);
       window.removeEventListener(CONSENT_UPDATED_EVENT, onChoice);
+      window.removeEventListener(AUTO_ADS_CMP_REOPENING, onCmpReopening);
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("pagehide", pause);
       window.removeEventListener("pageshow", onPageShow);

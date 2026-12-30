@@ -1,5 +1,6 @@
 export const AUTO_ADS_REGION_ENDPOINT = "/api/auto-ads-region";
 export const AUTO_ADS_CMP_ANALYTICS_GRANTED = "fileshrinking:google-cmp-analytics-granted";
+export const AUTO_ADS_CMP_REOPENING = "fileshrinking:google-cmp-reopening";
 
 const VIDEO_ARTICLE = "/blog/how-to-choose-video-resolution-and-fps-for-smaller-files";
 export const AUTO_ADS_ARTICLES = [
@@ -81,9 +82,18 @@ export function hasReturningAutoAdsConsent(data: TcfData | null): boolean {
   return advertisingGranted && otherPurposesAllowed;
 }
 
-export function agreesWithAutoAdsConsentMode(values: GoogleConsentModeValues | undefined, analytics: boolean): boolean {
+export function agreesWithAutoAdsConsentMode(
+  values: GoogleConsentModeValues | undefined,
+  analytics: boolean,
+  analyticsVetoActive = false,
+): boolean {
+  const analyticsStatus = values?.analyticsStoragePurposeConsentStatus;
+  // The account maps Purpose 1 to Google Analytics storage. A mapped grant
+  // cannot enable site Analytics when the tag loader enforces the site's veto.
+  const analyticsAllowed = analyticsStatus === (analytics ? GRANTED : DENIED) ||
+    (!analytics && analyticsVetoActive && analyticsStatus === GRANTED);
   return values?.adStoragePurposeConsentStatus === GRANTED &&
     values.adUserDataPurposeConsentStatus === GRANTED &&
     values.adPersonalizationPurposeConsentStatus === GRANTED &&
-    values.analyticsStoragePurposeConsentStatus === (analytics ? GRANTED : DENIED);
+    analyticsAllowed;
 }

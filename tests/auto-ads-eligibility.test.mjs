@@ -46,7 +46,7 @@ test("returning Google consent requires actual grants and allowed legal bases", 
   assert.equal(hasReturningAutoAdsConsent(null), false);
 });
 
-test("advertising and analytics Consent Mode choices must independently agree", () => {
+test("the documented Purpose 1 mapping requires an active site veto for Analytics refusal", () => {
   const adsOnly = {
     adStoragePurposeConsentStatus: 1,
     adUserDataPurposeConsentStatus: 1,
@@ -55,7 +55,13 @@ test("advertising and analytics Consent Mode choices must independently agree", 
   };
   assert.equal(agreesWithAutoAdsConsentMode(adsOnly, false), true);
   assert.equal(agreesWithAutoAdsConsentMode(adsOnly, true), false);
-  assert.equal(agreesWithAutoAdsConsentMode({ ...adsOnly, analyticsStoragePurposeConsentStatus: 1 }, false), false);
+  const mappedGrant = { ...adsOnly, analyticsStoragePurposeConsentStatus: 1 };
+  assert.equal(agreesWithAutoAdsConsentMode(mappedGrant, false), false);
+  assert.equal(agreesWithAutoAdsConsentMode(mappedGrant, false, true), true);
+  assert.equal(agreesWithAutoAdsConsentMode({ ...mappedGrant, adUserDataPurposeConsentStatus: 2 }, false, true), false);
+  for (const unknown of [undefined, 0, 3, 4]) {
+    assert.equal(agreesWithAutoAdsConsentMode({ ...adsOnly, analyticsStoragePurposeConsentStatus: unknown }, false, true), false);
+  }
   assert.equal(agreesWithAutoAdsConsentMode({ ...adsOnly, adStoragePurposeConsentStatus: 0 }, false), false);
   assert.equal(agreesWithAutoAdsConsentMode(undefined, false), false);
 });

@@ -12,8 +12,8 @@ import { ADSENSE_PRODUCTION_BUILD } from "./adsense-policy";
 export const ADSENSE_PUBLISHER_ID = "ca-pub-2980943706375055";
 export const ADSENSE_CLIENT = `ca-pub-2980943706375055`;
 
-/** Auto ads stay disabled pending verified consent and approved placements. See OWNER-SETUP.md. */
-export const ADSENSE_LOADER_ENABLED = false;
+/** Auto ads for the approved editorial rollout. Set to false to roll back. */
+export const ADSENSE_LOADER_ENABLED = true;
 
 /**
  * Master switch for rendering real ad units. Keep false until you have

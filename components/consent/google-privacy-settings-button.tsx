@@ -1,36 +1,54 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useT } from "@/components/i18n/locale-provider";
 import { ADSENSE_LOADER_ENABLED } from "@/lib/ads-config";
 import { canLoadAdSense } from "@/lib/adsense-policy";
+import { AUTO_ADS_CMP_REOPENING, isAutoAdsArticle } from "@/lib/auto-ads-eligibility";
 
-function getRevocationApi() {
-  // AdSense supplies its own footer link when its tag serves the message.
-  if (document.querySelector(
-    'script[src^="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]',
-  )) {
-    return undefined;
+const ADSENSE_TAG = 'script[src^="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]';
+const NATIVE_REVOCATION = [
+  ".fc-privacy-footer a", ".fc-privacy-footer button", ".fc-privacy-link",
+  "#fcConsentRevocation", 'a[href*="googlefc"][href*="showRevocationMessage"]',
+].join(", ");
+
+function getRevocationApi(inFooter: boolean) {
+  if (inFooter) {
+    if (!document.getElementById("adsbygoogle-js")?.matches(ADSENSE_TAG)) return;
+    const nativeControlVisible = Array.from(document.querySelectorAll(NATIVE_REVOCATION)).some(
+      (control) => control.getClientRects().length > 0 && getComputedStyle(control).visibility === "visible",
+    );
+    if (nativeControlVisible) return;
+  } else if (document.querySelector(ADSENSE_TAG)) {
+    return;
   }
-  const { callbackQueue, showRevocationMessage } = window.googlefc ?? {};
-  if (typeof callbackQueue?.push === "function" && typeof showRevocationMessage === "function") {
-    return { callbackQueue, showRevocationMessage };
+  const cmp = window.googlefc;
+  const queue = cmp?.callbackQueue;
+  if (typeof queue?.push === "function" && typeof cmp?.showRevocationMessage === "function") {
+    // Google's ready-state revocation example opens the dialog directly from
+    // the click. The callback queue below still establishes CMP readiness.
+    if (inFooter) return () => cmp.showRevocationMessage?.();
+    return () => queue.push(() => cmp.showRevocationMessage?.());
   }
 }
 
-export function GooglePrivacySettingsButton({ onOpen }: { onOpen: () => void }) {
+export function GooglePrivacySettingsButton({ onOpen, inFooter = false }: { onOpen?: () => void; inFooter?: boolean }) {
+  const pathname = usePathname();
   const t = useT();
-  const [available, setAvailable] = useState(false);
+  const [availableOnPath, setAvailableOnPath] = useState<string | null>(null);
 
   useEffect(() => {
-    if (ADSENSE_LOADER_ENABLED || !canLoadAdSense()) return;
+    if (inFooter !== ADSENSE_LOADER_ENABLED || !canLoadAdSense() || window !== window.top) return;
+    const currentUrl = new URL(window.location.href);
+    if (inFooter && (currentUrl.pathname !== pathname || !isAutoAdsArticle(currentUrl))) return;
 
     let active = true;
     let hasApplicableDecision = false;
     let listenerId: number | undefined;
     let tcfApi: Window["__tcfapi"];
 
-    const updateAvailability = () => setAvailable(hasApplicableDecision && Boolean(getRevocationApi()));
+    const updateAvailability = () => setAvailableOnPath(hasApplicableDecision && getRevocationApi(inFooter) ? pathname : null);
     const observer = new MutationObserver(updateAvailability);
 
     function removeListener() {
@@ -42,7 +60,9 @@ export function GooglePrivacySettingsButton({ onOpen }: { onOpen: () => void }) 
         if (!active || tcfApi || typeof window.__tcfapi !== "function") return;
         tcfApi = window.__tcfapi;
         observer.observe(document.head, { childList: true });
-        observer.observe(document.body, { childList: true });
+        observer.observe(document.body, inFooter ? {
+          childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class", "style", "href"],
+        } : { childList: true });
         tcfApi("addEventListener", 0, (data, success) => {
           listenerId = data?.listenerId ?? listenerId;
           if (!active) {
@@ -58,7 +78,7 @@ export function GooglePrivacySettingsButton({ onOpen }: { onOpen: () => void }) 
       },
     };
 
-    // This is the documented in-memory queue for an independently loaded CMP.
+    // Both the article's tag and an independently loaded CMP use this queue.
     const googlefc = (window.googlefc ??= {});
     const queue = (googlefc.callbackQueue ??= []);
     if (typeof queue.push !== "function") return;
@@ -73,22 +93,25 @@ export function GooglePrivacySettingsButton({ onOpen }: { onOpen: () => void }) 
       }
       removeListener();
     };
-  }, []);
+  }, [inFooter, pathname]);
 
-  if (!available) return null;
+  if (availableOnPath !== pathname) return null;
 
   function openSettings() {
-    const api = getRevocationApi();
-    if (!api) {
-      setAvailable(false);
+    if (inFooter && !isAutoAdsArticle(new URL(window.location.href))) return;
+    const reopen = getRevocationApi(inFooter);
+    if (!reopen) {
+      setAvailableOnPath(null);
       return;
     }
-    api.callbackQueue.push(api.showRevocationMessage);
-    onOpen();
+    if (inFooter) window.dispatchEvent(new Event(AUTO_ADS_CMP_REOPENING));
+    reopen();
+    onOpen?.();
   }
 
   return (
     <button
+      id={inFooter ? "fs-google-privacy-settings" : undefined}
       type="button"
       aria-haspopup="dialog"
       onClick={openSettings}

@@ -9,6 +9,8 @@ declare global {
     gtag?: (...args: unknown[]) => void;
     /** Set by the inline consent script when stored consent already grants ads. */
     __fsAdsConsent?: boolean;
+    /** Set by the consent-gated loader while the site refuses Analytics and GTM is absent. */
+    __fsAnalyticsVeto?: boolean;
     /** AdSense queue. */
     adsbygoogle?: unknown[] & { pauseAdRequests?: 0 | 1 };
     googlefc?: {

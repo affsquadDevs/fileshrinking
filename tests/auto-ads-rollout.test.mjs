@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
+import { PDFDocument } from "pdf-lib";
 
 const origin = "https://fileshrinking.com";
 const server = "http://127.0.0.1:3210";
@@ -49,27 +50,9 @@ function adTagFixture() {
   };
 
   const pending = window.googlefc.callbackQueue;
-  const process = (entry) => {
-    if (typeof entry === "function") entry();
-    else {
-      entry.CONSENT_API_READY?.();
-      entry.CONSENT_MODE_DATA_READY?.();
-    }
-  };
-  window.googlefc = {
-    callbackQueue: { push: process },
-    getGoogleConsentModeValues: () => ({
-      adStoragePurposeConsentStatus: state === "denied" ? 2 : 1,
-      adUserDataPurposeConsentStatus: state === "denied" ? 2 : 1,
-      adPersonalizationPurposeConsentStatus: state === "denied" ? 2 : 1,
-      analyticsStoragePurposeConsentStatus: state === "mismatch" ? 1 : 2,
-    }),
-  };
-  for (const entry of pending) process(entry);
-
-  const privacy = document.createElement("button");
-  privacy.textContent = "Privacy and cookie settings";
-  privacy.onclick = () => {
+  function showRevocationMessage() {
+    window.mockAds.pauseAtRevocation = window.adsbygoogle.pauseAdRequests;
+    for (const listener of listeners) listener({ ...snapshot(), cmpStatus: "loading", eventStatus: "tcloaded" }, true);
     emit("open");
     const reject = document.createElement("button");
     reject.textContent = "Do not consent";
@@ -79,12 +62,45 @@ function adTagFixture() {
       for (const listener of listeners) listener({ ...snapshot(), eventStatus: "useractioncomplete" }, true);
       reject.remove();
     };
-    privacy.after(reject);
+    document.querySelector("footer").append(reject);
+  }
+  const process = (entry) => {
+    if (typeof entry === "function") entry();
+    else {
+      entry.CONSENT_API_READY?.();
+      entry.CONSENT_MODE_DATA_READY?.();
+    }
   };
-  document.querySelector("footer").append(privacy);
+  window.googlefc = {
+    callbackQueue: { push: process },
+    showRevocationMessage,
+    getGoogleConsentModeValues: () => ({
+      adStoragePurposeConsentStatus: state === "denied" ? 2 : 1,
+      adUserDataPurposeConsentStatus: state === "denied" ? 2 : 1,
+      adPersonalizationPurposeConsentStatus: state === "denied" ? 2 : 1,
+      analyticsStoragePurposeConsentStatus: state === "mapped" ? 1 : state === "unknown" ? 0 : 2,
+    }),
+  };
+  for (const entry of pending) process(entry);
 }
 
-async function open(t, path, { siteAds = false, region = true, cmp = "returning", siteOrigin = origin } = {}) {
+function analyticsFixture() {
+  document.cookie = "_ga=fixture; Path=/; Secure";
+  document.cookie = "_ga_TEST=fixture; Path=/; Domain=fileshrinking.com; Secure";
+  const dataLayer = window.dataLayer;
+  const push = dataLayer.push.bind(dataLayer);
+  dataLayer.push = (...entries) => {
+    for (const entry of entries) {
+      if (["compress_start", "compress_complete"].includes(entry?.event)) {
+        fetch("https://www.google-analytics.com/g/collect", { credentials: "omit", mode: "no-cors" }).catch(() => {});
+      }
+    }
+    return push(...entries);
+  };
+  window.mockAnalyticsLoaded = true;
+}
+
+async function open(t, path, { siteAds = false, region = true, cmp = "returning", siteOrigin = origin, mockAnalytics = false } = {}) {
   const context = await browser.newContext({ serviceWorkers: "block" });
   t.after(async () => {
     await Promise.all(context.pages().map((page) => page.close()));
@@ -119,6 +135,9 @@ async function open(t, path, { siteAds = false, region = true, cmp = "returning"
       if (url.pathname === "/pagead/ads") counts.requests += 1;
     }
     if (url.hostname.endsWith("googletagmanager.com") || url.hostname.endsWith("google-analytics.com")) counts.analytics += 1;
+    if (mockAnalytics && url.origin === "https://www.googletagmanager.com" && url.pathname === "/gtm.js") {
+      return route.fulfill({ contentType: "application/javascript", body: `(${analyticsFixture.toString()})();` });
+    }
     return route.abort();
   });
   const page = await context.newPage();
@@ -141,7 +160,8 @@ test("an ads-only site opt-in loads one paused tag and resumes only for a verifi
   assert.equal(await page.locator("#adsbygoogle-js").count(), 1);
   assert.deepEqual(counts, { script: 1, requests: 1, analytics: 0, region: 1 });
 
-  await page.getByRole("button", { name: "Privacy and cookie settings" }).click();
+  await page.locator("footer").getByRole("button", { name: "Google privacy and cookie settings", exact: true }).click();
+  assert.equal(await page.evaluate(() => window.mockAds.pauseAtRevocation), 1);
   assert.equal(await page.evaluate(() => window.adsbygoogle.pauseAdRequests), 1);
   const reloaded = page.waitForEvent("domcontentloaded");
   await page.getByRole("button", { name: "Do not consent" }).click();
@@ -152,8 +172,33 @@ test("an ads-only site opt-in loads one paused tag and resumes only for a verifi
   assert.equal(counts.analytics, 0);
 });
 
-test("automatic events and a conflicting analytics decision leave the tag paused", { skip: !enabled }, async (t) => {
-  for (const cmp of ["automatic", "mismatch"]) {
+test("the localized footer fallback appears only when the CMP is usable and its own control is absent", { skip: !enabled }, async (t) => {
+  const { page } = await open(t, localized, { siteAds: true, cmp: "open" });
+  const fallback = page.locator("footer").getByRole("button", { name: "Ustawienia prywatności i plików cookie Google", exact: true });
+  await page.waitForFunction(() => window.mockAds?.initialPause === 1);
+  assert.equal(await fallback.count(), 0);
+  await page.evaluate(() => window.mockAds.emit("returning"));
+  await fallback.waitFor();
+  await page.evaluate(() => {
+    const native = document.createElement("a");
+    native.className = "fc-privacy-link";
+    native.href = "#google-privacy-settings";
+    native.textContent = "Ustawienia prywatności i plików cookie";
+    document.body.append(native);
+  });
+  const native = page.locator(".fc-privacy-link");
+  await fallback.waitFor({ state: "detached" });
+  await native.evaluate((link) => { link.hidden = true; });
+  await fallback.waitFor();
+  await native.evaluate((link) => { link.hidden = false; });
+  await fallback.waitFor({ state: "detached" });
+  await native.evaluate((link) => link.remove());
+  await fallback.waitFor();
+  assert.equal(await fallback.count(), 1);
+});
+
+test("automatic events and unknown Analytics signals leave the tag paused", { skip: !enabled }, async (t) => {
+  for (const cmp of ["automatic", "unknown"]) {
     const { page, counts } = await open(t, localized, { siteAds: true, cmp });
     await page.waitForFunction(() => window.mockAds?.initialPause === 1);
     assert.equal(await page.evaluate(() => window.adsbygoogle.pauseAdRequests), 1);
@@ -162,6 +207,16 @@ test("automatic events and a conflicting analytics decision leave the tag paused
     assert.equal(counts.requests, 0);
     assert.equal(counts.analytics, 0);
   }
+});
+
+test("the documented mapped grant can serve ads only with the site's Analytics veto enforced", { skip: !enabled }, async (t) => {
+  const { page, counts } = await open(t, article, { siteAds: true, cmp: "mapped" });
+  await page.waitForFunction(() => window.adsbygoogle?.pauseAdRequests === 0);
+  assert.equal(await page.evaluate(() => window.googlefc.getGoogleConsentModeValues().analyticsStoragePurposeConsentStatus), 1);
+  assert.equal(await page.evaluate(() => window.__fsAnalyticsVeto), true);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("fs_consent_v1")).analytics), false);
+  assert.equal(counts.analytics, 0);
+  assert.equal(counts.requests, 1);
 });
 
 test("an analytics-only choice stays ad-free and withdrawing site ads consent clears the tag", { skip: !enabled }, async (t) => {
@@ -196,6 +251,45 @@ test("a local analytics grant conflicting with the Google CMP pauses ads and lea
   assert.equal(counts.analytics, 0);
 });
 
+test("Analytics opt-out retires the document, clears site Analytics cookies and gates tool events", { skip: !enabled }, async (t) => {
+  const { page, counts } = await open(t, "/pdf-compressor", { mockAnalytics: true });
+  assert.equal(counts.analytics, 0);
+  await page.getByRole("button", { name: "Manage", exact: true }).click();
+  await page.getByRole("switch", { name: "Analytics" }).click();
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await page.waitForFunction(() => window.mockAnalyticsLoaded);
+  assert.match(await page.evaluate(() => document.cookie), /(?:^|; )_ga=/);
+  assert.match(await page.evaluate(() => document.cookie), /(?:^|; )_ga_TEST=/);
+  assert.equal(counts.analytics, 1);
+  const doc = await PDFDocument.create();
+  doc.addPage().drawText("Synthetic Analytics gate fixture");
+  const pdf = Buffer.from(await doc.save());
+  const upload = (name) => page.locator('input[type="file"]').setInputFiles({ name, mimeType: "application/pdf", buffer: pdf });
+  const positive = page.waitForRequest("https://www.google-analytics.com/g/collect");
+  await upload("allowed.pdf");
+  await positive;
+  await page.getByRole("button", { name: /^Download allowed/ }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.dataLayer.filter((entry) => entry.event === "compress_complete").length), 1);
+
+  const originalDocument = await page.evaluate(() => window.mockDocument);
+  const previousAttempts = counts.analytics;
+  await page.getByRole("button", { name: "Consent settings", exact: true }).click();
+  await page.getByRole("switch", { name: "Analytics" }).click();
+  const reloaded = page.waitForEvent("domcontentloaded");
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await reloaded;
+  assert.notEqual(await page.evaluate(() => window.mockDocument), originalDocument);
+  assert.doesNotMatch(await page.evaluate(() => document.cookie), /(?:^|; )_ga(?:_TEST)?=/);
+  assert.equal(await page.locator("#fs-consent-gated-gtm").count(), 0);
+  assert.equal(await page.evaluate(() => [...window.dataLayer].some((entry) =>
+    entry[0] === "consent" && entry[1] === "update" && entry[2]?.analytics_storage === "denied")), true);
+
+  await upload("denied.pdf");
+  await page.getByRole("button", { name: /^Download denied/ }).waitFor();
+  assert.equal(await page.evaluate(() => window.dataLayer.some((entry) => /^compress_/.test(entry.event || ""))), false);
+  assert.equal(counts.analytics, previousAttempts);
+});
+
 test("an unverified region stays off and a live article tag cannot survive navigation to a file tool", { skip: !enabled }, async (t) => {
   const denied = await open(t, article, { siteAds: true, region: false });
   await denied.page.waitForLoadState("networkidle");
@@ -209,6 +303,7 @@ test("an unverified region stays off and a live article tag cannot survive navig
   assert.notEqual(await page.evaluate(() => window.mockDocument), documentId);
   assert.equal(await page.evaluate(() => typeof window.adsbygoogle), "undefined");
   assert.equal(await page.locator("#adsbygoogle-js").count(), 0);
+  assert.equal(await page.locator("#fs-google-privacy-settings").count(), 0);
   assert.equal(counts.requests, 1);
 });
 

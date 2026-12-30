@@ -8,6 +8,7 @@ const production = "https://fileshrinking.com";
 const article = "/blog/compress-pdf-for-ircc";
 const gtmScript = "https://www.googletagmanager.com/gtm.js";
 const productionBuild = process.env.ADS_TEST_PRODUCTION_BUILD === "1";
+const rolloutEnabled = process.env.ADS_TEST_AUTOS_ON === "1";
 let browser;
 
 before(async () => {
@@ -188,7 +189,7 @@ test("the production article stays ad-free before consent, after denial and thro
 });
 
 test("the production preferences offer one localized Google action for a ready, applicable CMP", {
-  skip: !productionBuild,
+  skip: !productionBuild || rolloutEnabled,
 }, async (t) => {
   const { page, externalRequests } = await openPage(t, production, "/pl", {
     contextOptions: { viewport: { width: 360, height: 720 }, isMobile: true, hasTouch: true },
@@ -282,7 +283,7 @@ test("out-of-scope builds or origins leave the Google action hidden even with a 
 });
 
 test("an automatic limited TCF decision stays ad-free after the site's ads-only opt-in", {
-  skip: !productionBuild,
+  skip: !productionBuild || rolloutEnabled,
 }, async (t) => {
   const { page, externalRequests, firstPartyWrites } = await openPage(t, production, article);
   const settings = page.getByRole("button", { name: "Consent settings" });

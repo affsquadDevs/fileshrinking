@@ -13,6 +13,7 @@
 export const CONSENT_STORAGE_KEY = "fs_consent_v1";
 export const CONSENT_UPDATED_EVENT = "fileshrinking:consent-updated";
 export const OPEN_CONSENT_EVENT = "fileshrinking:open-consent";
+export const CONSENT_GATED_GTM_ID = "fs-consent-gated-gtm";
 
 export interface ConsentChoice {
   /** analytics_storage */
@@ -73,7 +74,17 @@ export function applyConsent(choice: { analytics: boolean; ads: boolean }): void
   try {
     window.localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(record));
   } catch {
-    /* storage may be unavailable (private mode / blocked) — proceed anyway */
+    if (!choice.analytics) {
+      try { window.localStorage.removeItem(CONSENT_STORAGE_KEY); } catch { /* The browser may block storage. */ }
+    }
+  }
+
+  const updated = new CustomEvent<ConsentChoice>(CONSENT_UPDATED_EVENT, { detail: record });
+  if (!choice.analytics && document.getElementById(CONSENT_GATED_GTM_ID)) {
+    // The consent-gated loader retires this document. The next document applies
+    // the saved denial before any Google tags can load.
+    window.dispatchEvent(updated);
+    return;
   }
 
   const gtag = window.gtag;
@@ -88,9 +99,7 @@ export function applyConsent(choice: { analytics: boolean; ads: boolean }): void
     gtag("set", "ads_data_redaction", !choice.ads);
   }
 
-  window.dispatchEvent(
-    new CustomEvent<ConsentChoice>(CONSENT_UPDATED_EVENT, { detail: record }),
-  );
+  window.dispatchEvent(updated);
 }
 
 /** Convenience presets used by the banner buttons. */
