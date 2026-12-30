@@ -5,36 +5,6 @@ import { useT } from "@/components/i18n/locale-provider";
 import { ADSENSE_LOADER_ENABLED } from "@/lib/ads-config";
 import { canLoadAdSense } from "@/lib/adsense-policy";
 
-type GoogleCallback = { CONSENT_API_READY: () => void } | (() => void);
-type TcfData = {
-  listenerId?: number;
-  gdprApplies?: boolean;
-  cmpStatus?: string;
-  eventStatus?: string;
-};
-
-declare global {
-  interface Window {
-    googlefc?: {
-      callbackQueue?: GoogleCallback[] | { push: (entry: GoogleCallback) => number };
-      showRevocationMessage?: () => void;
-    };
-    __tcfapi?: {
-      (
-        command: "addEventListener",
-        version: 0,
-        callback: (data: TcfData | null, success: boolean) => void,
-      ): void;
-      (
-        command: "removeEventListener",
-        version: 2,
-        callback: (success: boolean) => void,
-        listenerId: number,
-      ): void;
-    };
-  }
-}
-
 function getRevocationApi() {
   // AdSense supplies its own footer link when its tag serves the message.
   if (document.querySelector(

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { PDFDocument } from "pdf-lib";
 import { chromium } from "playwright";
 
 const localServer = "http://127.0.0.1:3210";
@@ -28,11 +29,16 @@ async function openPage(t, origin, path, {
     await context.close();
   });
   const externalRequests = [];
+  const firstPartyWrites = [];
 
   await context.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     if (url.origin === origin) {
+      if (request.method() !== "GET" && request.method() !== "HEAD") {
+        firstPartyWrites.push(request.method());
+        return route.abort();
+      }
       const local = new URL(localServer);
       local.pathname = url.pathname;
       local.search = url.search;
@@ -53,7 +59,7 @@ async function openPage(t, origin, path, {
   assert.equal(response?.status(), 200);
   await page.getByRole("dialog", { name: dialogName }).waitFor();
   assert.ok(externalRequests.includes(gtmScript));
-  return { page, externalRequests };
+  return { page, externalRequests, firstPartyWrites };
 }
 
 async function assertNoAds(page, externalRequests) {
@@ -271,6 +277,57 @@ test("out-of-scope builds or origins leave the Google action hidden even with a 
   await page.getByRole("button", { name: "Manage" }).click();
   assert.equal(await page.getByRole("button", { name: "Google privacy and cookie settings" }).count(), 0);
   assert.equal(await page.evaluate(() => window.testCmp.subscriptions), 0);
+  await assertAdsConsent(page, "denied");
+  await assertNoAds(page, externalRequests);
+});
+
+test("an automatic limited TCF decision stays ad-free after the site's ads-only opt-in", {
+  skip: !productionBuild,
+}, async (t) => {
+  const { page, externalRequests, firstPartyWrites } = await openPage(t, production, article);
+  const settings = page.getByRole("button", { name: "Consent settings" });
+  await page.getByRole("button", { name: "Manage" }).click();
+  await page.getByRole("switch", { name: "Advertising" }).click();
+  assert.equal(await page.getByRole("switch", { name: "Analytics" }).getAttribute("aria-checked"), "false");
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await assertAdsConsent(page, "granted");
+  await settings.click();
+  await page.waitForFunction(() => window.googlefc?.callbackQueue?.length === 1);
+
+  await installMockCmp(page);
+  await page.evaluate(() => window.testCmp.emit({
+    cmpStatus: "loaded",
+    gdprApplies: true,
+    eventStatus: "useractioncomplete",
+    tcString: "mock-limited-choice",
+    purpose: { consents: { 1: false } },
+    vendor: { consents: { 755: false } },
+  }));
+  await page.getByRole("button", { name: "Google privacy and cookie settings" }).waitFor();
+  await assertAdsConsent(page, "granted");
+  await assertNoAds(page, externalRequests);
+
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await page.getByRole("main").getByRole("link", { name: "PDF compressor", exact: true }).first().click();
+  await page.waitForURL(`${production}/pdf-compressor`);
+  await page.getByRole("heading", { level: 1, name: /pdf compressor/i }).waitFor();
+  assert.equal(await page.evaluate(() => Boolean(window.testCmp)), true);
+  await assertAdsConsent(page, "granted");
+  await assertNoAds(page, externalRequests);
+
+  const pdf = await PDFDocument.create();
+  pdf.addPage().drawText("Synthetic test fixture");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "fixture.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await pdf.save()),
+  });
+  await page.getByRole("button", { name: /^Download fixture/ }).waitFor();
+  await assertNoAds(page, externalRequests);
+  assert.deepEqual(firstPartyWrites, []);
+
+  await settings.click();
+  await page.getByRole("button", { name: "Reject all" }).click();
   await assertAdsConsent(page, "denied");
   await assertNoAds(page, externalRequests);
 });

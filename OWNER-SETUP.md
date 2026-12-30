@@ -37,15 +37,16 @@ fabricated is presented to users.
   that Google adds when it serves the European message.
   [Google’s revocation link](https://support.google.com/adsense/answer/10959060)
   · [Google’s API reference](https://developers.google.com/funding-choices/fc-api-docs?hl=en)
-- Before enabling ad requests, verify a supported CMP bootstrap that can
-  present the European message before any ad request. From an eligible region,
-  use a fresh browser session with ad and analytics requests blocked before
-  navigation. Confirm the genuine CMP and applicable TCF decision, test
-  declining, and in a separate session grant consent and use the single
-  settings entry to reopen the Google message and withdraw. Verify the TCF
-  decision after reload and check that local site preferences do not overwrite
-  it. Mocked API tests exercise the site's button and cannot verify delivery of
-  the published message.
+- Before enabling ad requests, verify the published message from an eligible
+  region in an authorized test session with ad delivery and analytics blocked
+  before navigation. In a fresh profile verify **Do not consent** persists
+  an applicable denied TCF decision across reload. In another fresh profile
+  verify **Manage options**, record the test participant's own advertising
+  choice with Analytics denied, then use Google's settings entry to reopen
+  and withdraw. Check explicit Google vendor and purpose grants, Consent Mode
+  and the site's independent settings on each reload. Capture only status and
+  grant booleans. Any provider-side decision recording needs separate test
+  authorization. Mocked API tests cover site behavior and request gating.
   [Google’s publisher CMP requirements](https://support.google.com/adsense/answer/13554116)
 - Any regional rollout needs a verified location policy that blocks ad requests
   when the region or applicable consent is unknown. The website disables the
@@ -60,24 +61,34 @@ pnpm exec playwright install chromium
 node scripts/diagnose-paused-cmp.mjs --run
 ```
 
-The check uses the public `/blog/compress-pdf-for-ircc` article and a separate
-session with Google's `?fc=alwaysshow&fctype=gdpr` preview. It verifies macOS
+The check uses the public `/blog/compress-pdf-for-ircc` article and fresh
+sessions for Google's standard `gdpr` and limited `gdpr_limited` previews. It verifies macOS
 network isolation before navigation and forwards only the article's static
 assets, the official loader and module, and the reviewed CMP scripts. It sets
 `pauseAdRequests = 1` before initializing the page-level tag. It checks for
 Google's rejection or **Manage options** controls without granting consent or
 resuming ads. It reports TCF status fields and request categories without
-recording cookies, identifiers, or consent strings.
+recording cookies, identifiers, or consent strings. Use `--probe-refusal`
+instead of `--run` to try the direct refusal in a disposable profile with only
+first-party static resources reachable after the click. Use `--probe-revocation`
+to inspect the documented reopening callback after an automatic all-denied
+limited decision. Neither probe submits a choice to Google.
 [Google's paused Auto ads example](https://support.google.com/adsense/answer/9042142?hl=en)
 · [Google's debugging parameters](https://developers.google.com/funding-choices/fc-api-docs#testing_and_debugging_on_your_site)
 
-Both sessions reported an applicable, loaded CMP and `cmpuishown` in the
-isolated test. The ordinary session used the machine's unmodified network and
-reported `gdprApplies = true`. Treat the forced preview as a separate check.
-**Manage options** was visible, but clicking it did not confirm a preferences
-screen, and the diagnostic found no direct reject action. A separate ordinary
-run emitted `useractioncomplete` without a click. An event status alone cannot
-establish affirmative consent.
+The ordinary session used the machine's unmodified network and reported an
+applicable CMP with `cmpuishown`. The standard and limited previews were
+separate diagnostic sessions.
+The documented limited preview emitted `useractioncomplete` with no interaction,
+no purpose or vendor consent bits, and Purpose 1 denied. The standard preview
+received trusted pointer and keyboard clicks on the top-level **Manage options**
+control. The preferences screen remained unconfirmed even when the stylesheet
+and font were allowed in a separate isolated comparison. The ordinary published
+prompt later showed **Do not consent**. The first-party-only refusal probe did
+not establish what Google stores. The documented reopening callback ran and
+additional signed message resources were blocked. These probes cannot establish
+whether preferences, refusal or withdrawal works in an ordinary visitor session.
+[Google's limited message preview](https://support.google.com/adsense/answer/16878447?hl=en)
 
 The paused loader inserted page-level placeholders even with all ad delivery
 blocked. A production integration still needs approved placements, a verified
@@ -85,21 +96,37 @@ rejection and withdrawal path, and a check of the actual consent required before
 any request can resume.
 
 ## 4. AdSense Auto ads
-- Keep `ADSENSE_LOADER_ENABLED = false` in `lib/ads-config.ts` until applicable
-  consent can be verified and the owner approves specific public pages and ad
-  placements. The current loader is mounted from the root layout. Before
-  enabling it, restrict it to those approved pages and verify withdrawal and
-  navigation away from them keep ad requests stopped.
-- Confirm the Auto ads formats and exclusions protect upload and download
-  controls, file data, and empty and result screens. In-page area exclusions
-  apply to in-page formats only.
+- Keep `ADSENSE_LOADER_ENABLED = false` in `lib/ads-config.ts` until the release
+  checks above pass with the published three-button message and banner-only
+  account settings. The sole loader's exact article allowlist is in
+  `lib/auto-ads-eligibility.ts` and includes the English IRCC article and the
+  video resolution article in its published locales. The site checks the
+  production build, origin, and Vercel country without returning a country
+  code to the browser. Queries, unavailable regions, and browsers without the
+  required navigation support stay off.
+- The loader starts paused after the site's advertising opt-in and resumes on
+  a returning Google CMP decision with the required TCF grants and matching
+  Consent Mode. A fresh decision remains paused until a later full document
+  load. On eligible documents GTM waits for the site's separate Analytics opt-in
+  and, when advertising is also enabled, for a Google CMP Analytics grant.
+  Leaving the article after tag initialization uses a full document navigation.
+  To roll back, set `ADSENSE_LOADER_ENABLED = false` and redeploy through the
+  normal release workflow.
+- Confirm the account serves banners only. Verify site-level Auto optimize is
+  off or all non-banner experiment types are blocked, and verify there is no
+  active experiment that can serve another format. Confirm the exact article
+  paths keep upload controls, download controls, file data, and empty and
+  result screens outside the loader.
   [Google's Auto ads settings](https://support.google.com/adsense/answer/9305577)
+  · [Google's experiment controls](https://support.google.com/adsense/answer/10948607)
 - Keep `ADS_ENABLED = false` and `AD_SLOTS` empty for an Auto ads rollout.
 - Publisher id (`ca-pub-2980943706375055`) and `public/ads.txt` are already wired.
 - AdSense can load only from the production Vercel project’s `main` build on
   `https://fileshrinking.com`.
   `www.fileshrinking.com` redirects to the apex.
 
+Run the policy checks with
+`node --experimental-strip-types --test tests/adsense-policy.test.mjs tests/auto-ads-eligibility.test.mjs`.
 To check the disabled setup, run `pnpm exec playwright install chromium --only-shell`,
 then run `pnpm build` locally with the production or preview metadata from
 `tests/adsense-policy.test.mjs`. Start the build with
@@ -108,6 +135,12 @@ in a separate terminal. Set `ADS_TEST_PRODUCTION_BUILD=1` for the
 production-shaped build to include the mocked Google CMP tests. The suite
 serves simulated website origins from the local server and intercepts external
 requests before navigation.
+
+For the activation fixture, enable the loader only in a local copy with the
+same production-shaped build metadata and the loopback server above. Run
+`ADS_TEST_AUTOS_ON=1 node --test tests/auto-ads-rollout.test.mjs`. The fixture
+intercepts the AdSense script, region response, and simulated browser ad
+request before network delivery.
 
 ## 5. Already wired (no action needed)
 - GTM container `GTM-MNLGFCTM`, Consent Mode v2 defaults (denied before GTM).

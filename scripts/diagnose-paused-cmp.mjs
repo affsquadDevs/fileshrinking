@@ -8,8 +8,9 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 
-if (process.platform !== "darwin" || process.argv.slice(2).join(" ") !== "--run") {
-  console.error("Run this live diagnostic on macOS with node scripts/diagnose-paused-cmp.mjs --run.");
+const action = process.argv.slice(2).join(" ");
+if (process.platform !== "darwin" || !["--run", "--probe-refusal", "--probe-revocation"].includes(action)) {
+  console.error("Run this macOS diagnostic with --run, --probe-refusal, or --probe-revocation.");
   process.exit(2);
 }
 
@@ -110,11 +111,13 @@ function allow(url, request, documentUrl, cmpBootstrapped, messageRequests) {
   return undefined;
 }
 
-function blockedCategory(url) {
+function blockedCategory(url, request) {
   if (["/pagead/ads", "/gampad/ads", "/pagead/adview", "/pagead/1p-user-list"].some((path) => url.pathname.startsWith(path))) return "ad delivery or measurement endpoint";
   if (url.origin === cmpOrigin) {
     if (url.pathname.startsWith("/el/")) return "CMP telemetry";
     if (url.pathname.startsWith("/f/")) return "unapproved CMP message resource";
+    const type = request.resourceType();
+    if (["script", "document", "stylesheet", "xhr", "fetch"].includes(type)) return `other CMP ${type}`;
     return "other CMP request";
   }
   if (/googlesyndication\.com$|doubleclick\.net$|googleadservices\.com$/.test(url.hostname)) return "other ad host request";
@@ -130,7 +133,7 @@ async function findControl(page, names, timeout) {
       for (const [name, pattern] of Object.entries(names)) {
         const control = frame.getByRole("button", { name: pattern })
           .or(frame.getByRole("link", { name: pattern })).filter({ visible: true }).first();
-        if (await control.isVisible() && await control.isEnabled()) return { name, control };
+        if (await control.isVisible() && await control.isEnabled()) return { name, control, frame };
       }
     }
     await delay(150);
@@ -144,7 +147,8 @@ async function findPreferences(page, rejectName) {
       reject: rejectName,
       choices: /^(confirm|save)(?: my| your)? (?:choices|preferences|settings|selections?)$/i,
     }, 0);
-    if (option) return option;
+    if (option && (option.name !== "reject" ||
+        !await option.control.evaluate((element) => Boolean(element.closest(".fc-choice-dialog"))))) return option;
     for (const frame of page.frames()) {
       const dialog = frame.locator('[class*="fc-preference"]')
         .getByRole("button").filter({ visible: true }).first();
@@ -154,23 +158,26 @@ async function findPreferences(page, rejectName) {
   } while (Date.now() < end);
 }
 
-async function run(mode, search) {
+async function run(mode, search, { manageInput, mockSiteAds = false, probe = null } = {}) {
   const target = `${origin}${articlePath}${search}`;
   const context = await browser.newContext({ locale: "en-US", serviceWorkers: "block", acceptDownloads: false });
   const fetched = {};
   const blocked = {};
   const csp = new Set();
-  let choiceStarted = false;
+  const runtimeErrors = [];
   let messageRequests = 0;
+  let requestsLocked = false;
   const record = (obj, key) => { obj[key] = (obj[key] ?? 0) + 1; };
   try {
+    assert.equal((await context.cookies()).length, 0);
     await context.routeWebSocket("**/*", (socket) => socket.close());
     await context.route("**/*", async (route) => {
       const req = route.request();
       const url = new URL(req.url());
-      const kind = choiceStarted ? undefined : allow(url, req, target, Boolean(fetched["CMP bootstrap 200"]), messageRequests);
+      const allowed = allow(url, req, target, Boolean(fetched["CMP bootstrap 200"]), messageRequests);
+      const kind = requestsLocked && allowed !== "article static" ? undefined : allowed;
       if (!kind) {
-        record(blocked, blockedCategory(url));
+        record(blocked, blockedCategory(url, req));
         return route.abort();
       }
       if (kind === "CMP message") messageRequests += 1;
@@ -199,6 +206,18 @@ async function run(mode, search) {
     });
 
     const page = await context.newPage();
+    if (mockSiteAds) await page.addInitScript(({ origin, articlePath }) => {
+      if (window === window.top && window.location.origin === origin && window.location.pathname === articlePath) {
+        localStorage.setItem("fs_consent_v1", JSON.stringify({ analytics: false, ads: true, ts: Date.now(), v: 1 }));
+      }
+    }, { origin, articlePath });
+    page.on("pageerror", (error) => {
+      if (runtimeErrors.length >= 10) return;
+      const name = ["Error", "TypeError", "ReferenceError", "RangeError", "SecurityError"].includes(error.name) ? error.name : "other";
+      const kind = /fetch|network|load|blocked/i.test(error.message) ? "resource" : "execution";
+      const source = /fundingchoicesmessages\.google\.com/.test(error.stack ?? "") ? "CMP" : /googlesyndication\.com/.test(error.stack ?? "") ? "AdSense" : /fileshrinking\.com/.test(error.stack ?? "") ? "article" : "unknown source";
+      runtimeErrors.push(`${source} ${name} ${kind}`);
+    });
     page.on("console", (message) => {
       if (!message.text().includes("Content Security Policy")) return;
       if (message.text().includes("fundingchoicesmessages.google.com")) csp.add("CMP resource");
@@ -208,21 +227,50 @@ async function run(mode, search) {
     assert.equal(page.url(), target);
     const injected = await page.evaluate(({ url, client }) => {
       if (window !== window.top || document.querySelector('script[src*="adsbygoogle.js"]')) return false;
-      window.__cmpDiagnostic = { consentApiReady: false, events: [] };
+      const started = performance.now();
+      const input = { pointerDowns: 0, keyDowns: 0, manageClicks: 0, trustedManageClicks: 0 };
+      const cspDirectives = [];
+      window.__cmpDiagnostic = { consentApiReady: false, events: [], input, cspDirectives };
+      window.addEventListener("pointerdown", (event) => { if (event.isTrusted) input.pointerDowns += 1; }, true);
+      window.addEventListener("keydown", (event) => { if (event.isTrusted) input.keyDowns += 1; }, true);
+      window.addEventListener("click", (event) => {
+        if (!event.composedPath().some((node) => node instanceof Element && node.matches(".fc-cta-manage-options"))) return;
+        input.manageClicks += 1;
+        if (event.isTrusted) input.trustedManageClicks += 1;
+      }, true);
+      window.addEventListener("securitypolicyviolation", (event) => {
+        const directive = event.effectiveDirective;
+        let host = "inline or local";
+        try {
+          const value = new URL(event.blockedURI).hostname;
+          host = ["fonts.googleapis.com", "fonts.gstatic.com", "fundingchoicesmessages.google.com", "www.gstatic.com", "www.google.com", "fileshrinking.com"].includes(value) ? value : "other host";
+        } catch { /* The browser also reports non-URL values such as inline. */ }
+        const label = `${directive} ${host}`;
+        if (/^[a-z-]+$/.test(directive) && !cspDirectives.includes(label)) cspDirectives.push(label);
+      });
       window.googlefc ??= {};
       window.googlefc.callbackQueue ??= [];
       window.googlefc.callbackQueue.push({ CONSENT_API_READY: () => {
         window.__cmpDiagnostic.consentApiReady = true;
         if (typeof window.__tcfapi !== "function") return;
         window.__tcfapi("addEventListener", 0, (data, success) => {
+          const boolean = (value) => typeof value === "boolean" ? value : undefined;
+          const anyTrue = (values) => values && typeof values === "object" ? Object.values(values).some((value) => value === true) : undefined;
           const event = {
             success: success === true,
             cmpStatus: ["stub", "loading", "loaded", "error"].includes(data?.cmpStatus) ? data.cmpStatus : undefined,
             eventStatus: ["tcloaded", "cmpuishown", "useractioncomplete"].includes(data?.eventStatus) ? data.eventStatus : undefined,
-            gdprApplies: typeof data?.gdprApplies === "boolean" ? data.gdprApplies : undefined,
+            gdprApplies: boolean(data?.gdprApplies),
+            hasTcString: typeof data?.tcString === "string" && data.tcString.length > 0,
+            anyPurposeConsent: anyTrue(data?.purpose?.consents),
+            anyVendorConsent: anyTrue(data?.vendor?.consents),
+            purpose1Consent: boolean(data?.purpose?.consents?.[1]),
+            googleAdsConsent: boolean(data?.vendor?.consents?.[755]),
+            afterTrustedInput: input.pointerDowns > 0 || input.keyDowns > 0 || input.trustedManageClicks > 0,
           };
           const events = window.__cmpDiagnostic.events;
-          if (JSON.stringify(event) !== JSON.stringify(events.at(-1))) events.push(event);
+          const difference = !events.length || Object.keys(event).some((key) => event[key] !== events.at(-1)[key]);
+          if (events.length < 24 && difference) events.push({ ...event, elapsedMs: Math.round(performance.now() - started) });
         });
       } });
       window.adsbygoogle ??= [];
@@ -240,30 +288,81 @@ async function run(mode, search) {
 
     const signal = () => page.evaluate(() => ({
       ...window.__cmpDiagnostic,
+      topLevel: window === window.top,
+      sitePreferencesVisible: Boolean(document.getElementById("consent-title")),
       tcfApiPresent: typeof window.__tcfapi === "function",
       revocationMethodPresent: typeof window.googlefc?.showRevocationMessage === "function",
       pauseReadableAfterLoad: window.adsbygoogle?.pauseAdRequests === 1,
       adPlaceholders: document.querySelectorAll("ins.adsbygoogle").length,
     }));
     await page.waitForFunction(() => window.__cmpDiagnostic?.events.some((event) => event.eventStatus === "cmpuishown"), undefined, { polling: 150, timeout: 12000 }).catch(() => {});
-    const before = await signal();
     const rejectName = /^(do not consent|do not allow)$/i;
-    const entry = await findControl(page, { reject: rejectName, manage: /^manage options$/i }, 5000);
+    const entry = await findControl(page, { manage: /^manage options$/i }, 5000);
+    if (!manageInput && probe !== "refusal") {
+      // Observe a transient event in a context that receives no input at all.
+      await delay(5000);
+    }
+    const before = await signal();
+    const reject = await findControl(page, { reject: rejectName }, 0);
+    const beforeManage = { ...blocked };
+    const manageOnTopLevel = entry ? entry.frame === page.mainFrame() : undefined;
+    const verifiedManage = entry && await entry.control.evaluate((element) => element.matches(".fc-cta-manage-options"));
     let preferences = "unavailable";
-    let reject = entry?.name === "reject" ? entry.control : undefined;
-    if (entry?.name === "manage") {
-      await entry.control.click({ timeout: 5000 });
+    let manageStillVisible;
+    if (manageInput && verifiedManage) {
+      if (manageInput === "keyboard") await entry.control.press("Enter", { timeout: 5000 });
+      else await entry.control.click({ timeout: 5000 });
       const option = await findPreferences(page, rejectName);
       preferences = option?.name ?? "unconfirmed";
-      if (option?.name === "reject") reject = option.control;
+      manageStillVisible = await entry.control.isVisible();
     }
-    if (reject) {
-      choiceStarted = true;
-      await reject.click({ timeout: 5000 });
-      await page.waitForFunction(() => window.__cmpDiagnostic?.events.at(-1)?.eventStatus === "useractioncomplete", undefined, { timeout: 3000 }).catch(() => {});
+    let revocationProbe;
+    if (probe === "revocation") {
+      const state = before.events.at(-1);
+      // Only clear a disposable CMP state that the provider generated without
+      // input and that contains no granted purposes or vendors.
+      if (!entry && !reject && state?.eventStatus === "useractioncomplete" && !state.afterTrustedInput &&
+          state.hasTcString && state.anyPurposeConsent === false && state.anyVendorConsent === false) {
+        await page.evaluate(() => {
+          window.__cmpDiagnostic.revocation = { queued: true, invoked: false };
+          window.googlefc.callbackQueue.push(() => {
+            window.__cmpDiagnostic.revocation.invoked = true;
+            window.googlefc.showRevocationMessage();
+          });
+        });
+        const reopened = await findControl(page, { manage: /^manage options$/i, reject: rejectName }, 5000);
+        revocationProbe = { controlAfterCallback: reopened?.name ?? "unavailable" };
+      } else {
+        revocationProbe = "skipped without an automatic all-denied state";
+      }
+    }
+    let refusalProbe;
+    if (probe === "refusal" && reject?.frame === page.mainFrame() &&
+        await reject.control.evaluate((element) => Boolean(element.closest(".fc-choice-dialog")))) {
+      await reject.control.evaluate((element) => {
+        element.addEventListener("click", (event) => {
+          window.__cmpDiagnostic.trustedRefusalClick = event.isTrusted;
+        }, { capture: true, once: true });
+      });
+      requestsLocked = true;
+      await reject.control.click();
+      const denied = await page.waitForFunction(() => {
+        const last = window.__cmpDiagnostic?.events.at(-1);
+        return last?.eventStatus === "useractioncomplete" && last.afterTrustedInput &&
+          last.anyPurposeConsent === false && last.anyVendorConsent === false;
+      }, undefined, { timeout: 5000 }).then(() => true, () => false);
+      refusalProbe = { localDenialObserved: denied, requestsLocked };
     }
     const privacy = await findControl(page, { privacy: /^privacy and cookie settings$/i }, 0);
-    console.log(JSON.stringify({ mode, fetched, blocked, csp: [...csp], before, entry: entry?.name ?? "unavailable", preferences, rejected: Boolean(reject), privacyLinkVisible: Boolean(privacy), after: await signal() }, null, 2));
+    const blockedAfterInteraction = Object.fromEntries(Object.entries(blocked)
+      .filter(([kind, count]) => count !== beforeManage[kind])
+      .map(([kind, count]) => [kind, count - (beforeManage[kind] ?? 0)]));
+    console.log(JSON.stringify({
+      mode, fetched, blocked, csp: [...csp], runtimeErrors, before,
+      manageOnTopLevel, verifiedManage: Boolean(verifiedManage), manageInput, mockSiteAds,
+      preferences, manageStillVisible, blockedAfterInteraction, revocationProbe, refusalProbe,
+      rejectVisible: Boolean(reject), privacyLinkVisible: Boolean(privacy), after: await signal(),
+    }, null, 2));
   } finally {
     await Promise.all(context.pages().map((page) => page.close()));
     await context.unrouteAll({ behavior: "ignoreErrors" });
@@ -279,8 +378,16 @@ try {
   });
   await assertNetworkSandbox();
   console.log("Chromium direct socket canary denied by OS sandbox");
-  await run("ordinary (local egress, region unforced)", "");
-  await run("forced Google GDPR debug", "?fc=alwaysshow&fctype=gdpr");
+  if (action === "--probe-revocation") {
+    await run("forced Google limited message (revocation probe)", "?fc=alwaysshow&fctype=gdpr_limited", { probe: "revocation" });
+  } else if (action === "--probe-refusal") {
+    await run("ordinary (refusal probe, lock requests before the click)", "", { probe: "refusal" });
+  } else {
+    await run("ordinary (local egress, region unforced, no input)", "");
+    await run("forced Google GDPR debug (pointer, simulated site ads-only opt-in)", "?fc=alwaysshow&fctype=gdpr", { manageInput: "pointer", mockSiteAds: true });
+    await run("forced Google GDPR debug (keyboard)", "?fc=alwaysshow&fctype=gdpr", { manageInput: "keyboard" });
+    await run("forced Google limited message (no input)", "?fc=alwaysshow&fctype=gdpr_limited");
+  }
 } finally {
   await browser?.close();
   await rm(tmp, { recursive: true, force: true });
