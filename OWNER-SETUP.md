@@ -20,24 +20,38 @@ fabricated is presented to users.
   team", "the laws applicable where the operator is established"); insert your
   registered entity and jurisdiction where your counsel advises.
 
-## 3. Consent management platform (required for EEA ads)
-- We ship a working, self-hosted Consent Mode v2 banner
-  (`components/consent/consent-banner.tsx`). Google requires a **certified CMP**
-  to serve personalised ads in the EEA/UK. Either register this banner or swap in
-  a certified CMP (Cookiebot / CookieYes / Google's own). The `gtag('consent',…)`
-  plumbing in `lib/consent.ts` is what any CMP drives, so the rest of the app
-  needs no changes.
+## 3. Consent management platform
+- The self-hosted banner (`components/consent/consent-banner.tsx`) supplies
+  Consent Mode v2 signals. Serving ads in the EEA, UK, or Switzerland requires
+  a Google-certified CMP integrated with IAB TCF. Verify its public integration
+  and affirmative AdSense consent and withdrawal before enabling ad requests.
+  [Google's publisher CMP requirements](https://support.google.com/adsense/answer/13554116)
+- Any regional rollout needs a verified location policy that blocks ad requests
+  when the region or applicable consent is unknown. The website disables the
+  browser's Geolocation API.
 
-## 4. AdSense (after approval)
-- `lib/ads-config.ts`:
-  - Set `ADSENSE_LOADER_ENABLED = true` when you're ready to apply (loads
-    `adsbygoogle.js`, still consent-gated).
-  - After approval, fill `AD_SLOTS` with real ad-unit IDs and set
-    `ADS_ENABLED = true`. Configured placements reserve space for their ad size.
+## 4. AdSense Auto ads
+- Keep `ADSENSE_LOADER_ENABLED = false` in `lib/ads-config.ts` until applicable
+  consent can be verified and the owner approves specific public pages and ad
+  placements. The current loader is mounted from the root layout. Before
+  enabling it, restrict it to those approved pages and verify withdrawal and
+  navigation away from them keep ad requests stopped.
+- Confirm the Auto ads formats and exclusions protect upload and download
+  controls, file data, and empty and result screens. In-page area exclusions
+  apply to in-page formats only.
+  [Google's Auto ads settings](https://support.google.com/adsense/answer/9305577)
+- Keep `ADS_ENABLED = false` and `AD_SLOTS` empty for an Auto ads rollout.
 - Publisher id (`ca-pub-2980943706375055`) and `public/ads.txt` are already wired.
 - AdSense can load only from the production Vercel project’s `main` build on
   `https://fileshrinking.com`.
   `www.fileshrinking.com` redirects to the apex.
+
+To check the disabled setup, run `pnpm exec playwright install chromium --only-shell`,
+then run `pnpm build` locally with the production or preview metadata from
+`tests/adsense-policy.test.mjs`. Start the build with
+`pnpm start --hostname 127.0.0.1 --port 3210` and run `pnpm test:ads:browser`
+in a separate terminal. The test serves simulated website origins from the
+local server and intercepts external requests before navigation.
 
 ## 5. Already wired (no action needed)
 - GTM container `GTM-MNLGFCTM`, Consent Mode v2 defaults (denied before GTM).

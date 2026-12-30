@@ -12,12 +12,7 @@ import { ADSENSE_PRODUCTION_BUILD } from "./adsense-policy";
 export const ADSENSE_PUBLISHER_ID = "ca-pub-2980943706375055";
 export const ADSENSE_CLIENT = `ca-pub-2980943706375055`;
 
-/**
- * Loads adsbygoogle.js (consent-gated). Keep false during development so the
- * console stays clean for Lighthouse; flip to true when you are ready to APPLY
- * for AdSense (the script must be present on the live site for review). The
- * script still only fires after the visitor grants ads consent.
- */
+/** Auto ads stay disabled pending verified consent and approved placements. See OWNER-SETUP.md. */
 export const ADSENSE_LOADER_ENABLED = false;
 
 /**

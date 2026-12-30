@@ -6,12 +6,8 @@
  * synchronously in the <head> by ConsentModeScript, ahead of GTM). This module
  * runs on the client only; guard all access with `typeof window`.
  *
- * NOTE TO OWNER: This is a functional, self-hosted Consent Mode v2
- * implementation. To serve personalized ads to EEA/UK users, Google also
- * requires a *certified* CMP. You can either (a) keep this banner and register
- * it, or (b) replace <ConsentBanner /> with a certified CMP (Cookiebot,
- * CookieYes, Google's own) — the gtag('consent', …) plumbing below is what any
- * CMP ultimately drives, so the rest of the app does not need to change.
+ * This first-party choice supplies Consent Mode signals. See OWNER-SETUP.md
+ * for the certified CMP and placement requirements before enabling Auto ads.
  */
 
 export const CONSENT_STORAGE_KEY = "fs_consent_v1";
