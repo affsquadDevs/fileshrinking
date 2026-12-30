@@ -27,7 +27,8 @@ fabricated is presented to users.
   ad loader was disabled and the site had no independent Google CMP bootstrap.
   The existing loader checks the site's first-party choice. If the AdSense tag
   is the only bootstrap, making it wait for its own CMP's consent prevents that
-  CMP from presenting the first choice.
+  CMP from presenting the first choice. The isolated paused-tag check below
+  confirmed that Google can present the message before an ad request.
 - The site’s **Consent settings** manages its self-hosted Consent Mode v2
   preferences. **Google privacy and cookie settings** appears there only when
   a separately loaded Google CMP reports a completed, applicable TCF decision
@@ -49,6 +50,39 @@ fabricated is presented to users.
 - Any regional rollout needs a verified location policy that blocks ad requests
   when the region or applicable consent is unknown. The website disables the
   browser's Geolocation API.
+
+### Paused-tag CMP diagnostic
+
+Run the opt-in check on macOS with a fresh Playwright browser:
+
+```sh
+pnpm exec playwright install chromium
+node scripts/diagnose-paused-cmp.mjs --run
+```
+
+The check uses the public `/blog/compress-pdf-for-ircc` article and a separate
+session with Google's `?fc=alwaysshow&fctype=gdpr` preview. It verifies macOS
+network isolation before navigation and forwards only the article's static
+assets, the official loader and module, and the reviewed CMP scripts. It sets
+`pauseAdRequests = 1` before initializing the page-level tag. It checks for
+Google's rejection or **Manage options** controls without granting consent or
+resuming ads. It reports TCF status fields and request categories without
+recording cookies, identifiers, or consent strings.
+[Google's paused Auto ads example](https://support.google.com/adsense/answer/9042142?hl=en)
+· [Google's debugging parameters](https://developers.google.com/funding-choices/fc-api-docs#testing_and_debugging_on_your_site)
+
+Both sessions reported an applicable, loaded CMP and `cmpuishown` in the
+isolated test. The ordinary session used the machine's unmodified network and
+reported `gdprApplies = true`. Treat the forced preview as a separate check.
+**Manage options** was visible, but clicking it did not confirm a preferences
+screen, and the diagnostic found no direct reject action. A separate ordinary
+run emitted `useractioncomplete` without a click. An event status alone cannot
+establish affirmative consent.
+
+The paused loader inserted page-level placeholders even with all ad delivery
+blocked. A production integration still needs approved placements, a verified
+rejection and withdrawal path, and a check of the actual consent required before
+any request can resume.
 
 ## 4. AdSense Auto ads
 - Keep `ADSENSE_LOADER_ENABLED = false` in `lib/ads-config.ts` until applicable
