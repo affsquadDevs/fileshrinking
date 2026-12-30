@@ -47,6 +47,7 @@ export const de: Messages = {
     language: "Sprache",
   },
   consent: {
+    googlePrivacySettings: "Datenschutz- und Cookie-Einstellungen von Google",
     title: "Wir schätzen deine Privatsphäre",
     body: "Deine Dateien werden immer lokal verarbeitet und niemals hochgeladen. Wir verwenden Cookies nur für anonyme Analysen und – mit deiner Einwilligung – für Werbung, die diese Tools kostenlos hält. Du kannst deine Auswahl jederzeit ändern.",
     cookiePolicy: "Cookie-Richtlinie",

@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ShieldCheck, Settings2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { GooglePrivacySettingsButton } from "@/components/consent/google-privacy-settings-button";
 import { cn } from "@/lib/utils";
 import { useT, useLocale } from "@/components/i18n/locale-provider";
 import { localizePath } from "@/lib/i18n/config";
@@ -122,10 +123,14 @@ export function ConsentBanner() {
 
   if (!mounted || !open) return null;
 
-  function choose(choice: { analytics: boolean; ads: boolean }) {
-    applyConsent(choice);
+  function closePreferences() {
     setOpen(false);
     setShowPrefs(false);
+  }
+
+  function choose(choice: { analytics: boolean; ads: boolean }) {
+    applyConsent(choice);
+    closePreferences();
   }
 
   return (
@@ -214,6 +219,8 @@ export function ConsentBanner() {
                 {t("consent.acceptAll")}
               </Button>
             </div>
+
+            {showPrefs ? <GooglePrivacySettingsButton onOpen={closePreferences} /> : null}
           </div>
         </div>
       </div>

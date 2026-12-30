@@ -47,6 +47,7 @@ export const pt: Messages = {
     language: "Idioma",
   },
   consent: {
+    googlePrivacySettings: "Definições de privacidade e cookies da Google",
     title: "Valorizamos a sua privacidade",
     body: "Os seus ficheiros são sempre processados localmente e nunca enviados. Usamos cookies apenas para análises anónimas e, com o seu consentimento, para publicidade que mantém estas ferramentas gratuitas. Pode alterar a sua escolha quando quiser.",
     cookiePolicy: "Política de Cookies",

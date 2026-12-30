@@ -7,6 +7,8 @@ import { Logo } from "@/components/layout/logo";
 import { PrivacyBadge } from "@/components/privacy-badge";
 import { GithubMark } from "@/components/icons/github";
 import { ConsentSettingsButton } from "@/components/consent/consent-settings-button";
+import { GooglePrivacySettingsButton } from "@/components/consent/google-privacy-settings-button";
+import { ADSENSE_LOADER_ENABLED } from "@/lib/ads-config";
 import {
   SITE,
   TOOL_CATEGORIES,
@@ -106,6 +108,7 @@ export function Footer() {
                 </ConsentSettingsButton>
               </li>
             </ul>
+            {ADSENSE_LOADER_ENABLED && <GooglePrivacySettingsButton inFooter />}
           </nav>
 
           <div className="sm:col-span-2 lg:col-span-2">

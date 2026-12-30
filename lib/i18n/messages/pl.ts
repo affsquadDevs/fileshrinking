@@ -47,6 +47,7 @@ export const pl: Messages = {
     language: "Język",
   },
   consent: {
+    googlePrivacySettings: "Ustawienia prywatności i plików cookie Google",
     title: "Cenimy Twoją prywatność",
     body: "Twoje pliki są zawsze przetwarzane lokalnie i nigdy nie są przesyłane. Używamy plików cookie wyłącznie do anonimowej analityki oraz — za Twoją zgodą — do reklam, które pozwalają utrzymać te narzędzia bezpłatnymi. Możesz zmienić swój wybór w dowolnym momencie.",
     cookiePolicy: "Polityka plików cookie",

@@ -61,6 +61,7 @@ export const en = {
     rejectAll: "Reject all",
     acceptAll: "Accept all",
     save: "Save preferences",
+    googlePrivacySettings: "Google privacy and cookie settings",
     alwaysOn: "Always on",
     necessaryTitle: "Strictly necessary",
     necessaryBody:

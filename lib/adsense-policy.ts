@@ -1,4 +1,4 @@
-const ADSENSE_ORIGIN = "https://fileshrinking.com";
+export const ADSENSE_ORIGIN = "https://fileshrinking.com";
 
 const PRODUCTION_VERCEL_PROJECT_ID = "prj_ImNbPCJmceajXhsFilAMqiCVa5Nr";
 
