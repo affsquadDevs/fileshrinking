@@ -90,6 +90,9 @@ function allow(url, request, documentUrl, cmpBootstrapped, messageRequests) {
   if (request.method() !== "GET" || url.username || url.password || url.hash) return undefined;
   const type = request.resourceType();
   if (url.href === documentUrl && type === "document" && request.isNavigationRequest() && request.frame().parentFrame() === null) return "article";
+  // Next emits this encoded route segment in the article's production HTML.
+  if (url.origin === origin && type === "script" && /^\/_next\/static\/chunks\/app\/blog\/%5Bslug%5D\/page-[a-f\d]+\.js$/i.test(url.pathname) &&
+      [...url.searchParams.keys()].every((key) => key === "dpl")) return "article static";
   if (url.origin === origin && /^\/_next\/static\/[\w./-]+\.(?:js|css|woff2?)$/.test(url.pathname) &&
       [...url.searchParams.keys()].every((key) => key === "dpl") && ["script", "stylesheet", "font"].includes(type)) return "article static";
   if (url.href === loader && type === "script") return "paused AdSense loader";

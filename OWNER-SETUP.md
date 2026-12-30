@@ -78,22 +78,24 @@ limited decision. Neither probe submits a choice to Google.
 
 The ordinary session used the machine's unmodified network and reported an
 applicable CMP with `cmpuishown`. The standard and limited previews were
-separate diagnostic sessions.
-The documented limited preview emitted `useractioncomplete` with no interaction,
-no purpose or vendor consent bits, and Purpose 1 denied. The standard preview
-received trusted pointer and keyboard clicks on the top-level **Manage options**
-control. The preferences screen remained unconfirmed even when the stylesheet
-and font were allowed in a separate isolated comparison. The ordinary published
-prompt later showed **Do not consent**. The first-party-only refusal probe did
-not establish what Google stores. The documented reopening callback ran and
-additional signed message resources were blocked. These probes cannot establish
-whether preferences, refusal or withdrawal works in an ordinary visitor session.
+separate diagnostic sessions. The documented limited preview emitted
+`useractioncomplete` without interaction, with Purpose 1 and all observed
+purpose and vendor consent bits denied.
 [Google's limited message preview](https://support.google.com/adsense/answer/16878447?hl=en)
 
-The paused loader inserted page-level placeholders even with all ad delivery
-blocked. A production integration still needs approved placements, a verified
-rejection and withdrawal path, and a check of the actual consent required before
-any request can resume.
+In an authorized follow-up using fresh signed-out profiles and the ordinary
+published message, FileShrinking Advertising was enabled in the site's UI and
+Analytics stayed off. Google's **Do not consent** stored an applicable denial
+that survived reload, and **Manage options** opened Google's preferences in a
+separate profile. The test permitted the article's encoded first-party
+JavaScript chunk and kept ad delivery, analytics and telemetry blocked. A choice
+limited to the advertising purposes and the Google Advertising Products vendor
+persisted after reload. Google returned Analytics granted even though Analytics
+was off in the site's preferences. No separate Analytics control was visible in
+the Google purpose or vendor lists. The guarded article exposed the documented
+revocation method, and Google's footer control remained absent. Keep the rollout
+paused until Google reports matching Analytics denial and withdrawal through a
+visible Google privacy control is verified.
 
 ## 4. AdSense Auto ads
 - Keep `ADSENSE_LOADER_ENABLED = false` in `lib/ads-config.ts` until the release
