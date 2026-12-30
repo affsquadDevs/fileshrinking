@@ -21,11 +21,31 @@ fabricated is presented to users.
   registered entity and jurisdiction where your counsel advises.
 
 ## 3. Consent management platform
-- The self-hosted banner (`components/consent/consent-banner.tsx`) supplies
-  Consent Mode v2 signals. Serving ads in the EEA, UK, or Switzerland requires
-  a Google-certified CMP integrated with IAB TCF. Verify its public integration
-  and affirmative AdSense consent and withdrawal before enabling ad requests.
-  [Google's publisher CMP requirements](https://support.google.com/adsense/answer/13554116)
+- AdSense Privacy & messaging has a published European message for
+  `fileshrinking.com` covering the EEA, UK, and Switzerland. The reviewed
+  configuration listed no US state message. On the public pages tested, the
+  ad loader was disabled and the site had no independent Google CMP bootstrap.
+  The existing loader checks the site's first-party choice. If the AdSense tag
+  is the only bootstrap, making it wait for its own CMP's consent prevents that
+  CMP from presenting the first choice.
+- The site’s **Consent settings** manages its self-hosted Consent Mode v2
+  preferences. **Google privacy and cookie settings** appears there only when
+  a separately loaded Google CMP reports a completed, applicable TCF decision
+  and exposes its revocation method. That action does not write the site’s
+  preferences. For tag-based AdSense delivery, use the footer revocation link
+  that Google adds when it serves the European message.
+  [Google’s revocation link](https://support.google.com/adsense/answer/10959060)
+  · [Google’s API reference](https://developers.google.com/funding-choices/fc-api-docs?hl=en)
+- Before enabling ad requests, verify a supported CMP bootstrap that can
+  present the European message before any ad request. From an eligible region,
+  use a fresh browser session with ad and analytics requests blocked before
+  navigation. Confirm the genuine CMP and applicable TCF decision, test
+  declining, and in a separate session grant consent and use the single
+  settings entry to reopen the Google message and withdraw. Verify the TCF
+  decision after reload and check that local site preferences do not overwrite
+  it. Mocked API tests exercise the site's button and cannot verify delivery of
+  the published message.
+  [Google’s publisher CMP requirements](https://support.google.com/adsense/answer/13554116)
 - Any regional rollout needs a verified location policy that blocks ad requests
   when the region or applicable consent is unknown. The website disables the
   browser's Geolocation API.
@@ -50,8 +70,10 @@ To check the disabled setup, run `pnpm exec playwright install chromium --only-s
 then run `pnpm build` locally with the production or preview metadata from
 `tests/adsense-policy.test.mjs`. Start the build with
 `pnpm start --hostname 127.0.0.1 --port 3210` and run `pnpm test:ads:browser`
-in a separate terminal. The test serves simulated website origins from the
-local server and intercepts external requests before navigation.
+in a separate terminal. Set `ADS_TEST_PRODUCTION_BUILD=1` for the
+production-shaped build to include the mocked Google CMP tests. The suite
+serves simulated website origins from the local server and intercepts external
+requests before navigation.
 
 ## 5. Already wired (no action needed)
 - GTM container `GTM-MNLGFCTM`, Consent Mode v2 defaults (denied before GTM).

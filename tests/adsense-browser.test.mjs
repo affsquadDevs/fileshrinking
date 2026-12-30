@@ -6,6 +6,7 @@ const localServer = "http://127.0.0.1:3210";
 const production = "https://fileshrinking.com";
 const article = "/blog/compress-pdf-for-ircc";
 const gtmScript = "https://www.googletagmanager.com/gtm.js";
+const productionBuild = process.env.ADS_TEST_PRODUCTION_BUILD === "1";
 let browser;
 
 before(async () => {
@@ -16,8 +17,11 @@ after(async () => {
   await browser?.close();
 });
 
-async function openPage(t, origin, path) {
-  const context = await browser.newContext({ serviceWorkers: "block" });
+async function openPage(t, origin, path, {
+  contextOptions,
+  dialogName = "We value your privacy",
+} = {}) {
+  const context = await browser.newContext({ ...contextOptions, serviceWorkers: "block" });
   t.after(async () => {
     await Promise.all(context.pages().map((page) => page.close()));
     await context.unrouteAll({ behavior: "wait" });
@@ -47,7 +51,7 @@ async function openPage(t, origin, path) {
   const page = await context.newPage();
   const response = await page.goto(`${origin}${path}`);
   assert.equal(response?.status(), 200);
-  await page.getByRole("dialog", { name: "We value your privacy" }).waitFor();
+  await page.getByRole("dialog", { name: dialogName }).waitFor();
   assert.ok(externalRequests.includes(gtmScript));
   return { page, externalRequests };
 }
@@ -82,6 +86,66 @@ async function assertAdsConsent(page, signal) {
   });
 }
 
+async function installMockCmp(page) {
+  await page.evaluate(() => {
+    const pending = window.googlefc?.callbackQueue ?? [];
+    const listeners = new Map();
+    const state = {
+      tcData: { cmpStatus: "loading" },
+      cmpChoice: true,
+      subscriptions: 0,
+      queuedRevocations: 0,
+      get activeListeners() { return listeners.size; },
+      emit(data, success = true) {
+        state.tcData = data;
+        for (const [listenerId, listener] of listeners) listener({ ...data, listenerId }, success);
+      },
+    };
+    window.testCmp = state;
+    window.__tcfapi = (command, version, listener, id) => {
+      if (command === "addEventListener" && version === 0) {
+        const listenerId = ++state.subscriptions;
+        listeners.set(listenerId, listener);
+        listener({ ...state.tcData, listenerId }, true);
+      }
+      if (command === "removeEventListener" && version === 2) listener(listeners.delete(id));
+    };
+
+    window.googlefc = {
+      callbackQueue: {
+        push(entry) {
+          if (typeof entry === "function") {
+            state.queuedRevocations += 1;
+            entry();
+          } else {
+            entry.CONSENT_API_READY();
+          }
+        },
+      },
+      showRevocationMessage() {
+        state.cmpChoice = null;
+        state.emit({ ...state.tcData, eventStatus: "cmpuishown" });
+        const dialog = document.createElement("dialog");
+        dialog.setAttribute("aria-label", "Mock Google privacy choices");
+        for (const [label, choice] of [["Do not consent", false], ["Consent", true]]) {
+          const button = document.createElement("button");
+          button.textContent = label;
+          button.onclick = () => {
+            state.cmpChoice = choice;
+            state.emit({ ...state.tcData, eventStatus: "useractioncomplete" });
+            dialog.close();
+            dialog.remove();
+          };
+          dialog.append(button);
+        }
+        document.body.append(dialog);
+        dialog.showModal();
+      },
+    };
+    for (const entry of pending) window.googlefc.callbackQueue.push(entry);
+  });
+}
+
 test("the production article stays ad-free before consent, after denial and through withdrawal", async (t) => {
   const { page, externalRequests } = await openPage(t, production, article);
   const settings = page.getByRole("button", { name: "Consent settings" });
@@ -93,6 +157,7 @@ test("the production article stays ad-free before consent, after denial and thro
   await page.reload();
   await settings.click();
   assert.equal(await advertising.getAttribute("aria-checked"), "false");
+  assert.equal(await page.getByRole("button", { name: "Google privacy and cookie settings" }).count(), 0);
   await assertAdsConsent(page, "denied");
   await assertNoAds(page, externalRequests);
 
@@ -112,6 +177,100 @@ test("the production article stays ad-free before consent, after denial and thro
   await page.reload();
   await settings.click();
   assert.equal(await advertising.getAttribute("aria-checked"), "false");
+  await assertAdsConsent(page, "denied");
+  await assertNoAds(page, externalRequests);
+});
+
+test("the production preferences offer one localized Google action for a ready, applicable CMP", {
+  skip: !productionBuild,
+}, async (t) => {
+  const { page, externalRequests } = await openPage(t, production, "/pl", {
+    contextOptions: { viewport: { width: 360, height: 720 }, isMobile: true, hasTouch: true },
+    dialogName: "Cenimy Twoją prywatność",
+  });
+  const siteSettings = page.getByRole("button", { name: "Ustawienia zgody" });
+  const googleSettings = page.getByRole("button", { name: "Ustawienia prywatności i plików cookie Google" });
+  const mockDialog = page.getByRole("dialog", { name: "Mock Google privacy choices" });
+  await page.getByRole("button", { name: "Odrzuć wszystko" }).tap();
+  const originalConsent = await page.evaluate(() => localStorage.getItem("fs_consent_v1"));
+  assert.ok(originalConsent);
+  await siteSettings.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await page.getByRole("switch", { name: "Reklama" }).getAttribute("aria-checked"), "false");
+  assert.equal(await googleSettings.count(), 0);
+
+  await page.waitForFunction(() => window.googlefc?.callbackQueue?.length === 1);
+  await installMockCmp(page);
+  assert.equal(await page.evaluate(() => window.testCmp.subscriptions), 1);
+  assert.equal(await googleSettings.count(), 0);
+  const applicable = { cmpStatus: "loaded", eventStatus: "tcloaded", gdprApplies: true };
+  await page.evaluate((data) => window.testCmp.emit({ ...data, gdprApplies: false }), applicable);
+  assert.equal(await googleSettings.count(), 0);
+  await page.evaluate((data) => window.testCmp.emit(data, false), applicable);
+  assert.equal(await googleSettings.count(), 0);
+  await page.evaluate((data) => window.testCmp.emit(data), applicable);
+  await googleSettings.waitFor();
+
+  // The actual tag, even if supplied elsewhere, takes precedence over our action.
+  await page.evaluate(() => {
+    const adsTag = document.createElement("script");
+    adsTag.type = "text/plain";
+    adsTag.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js";
+    document.head.append(adsTag);
+    const automaticLink = document.createElement("button");
+    automaticLink.textContent = "Privacy and cookie settings";
+    document.body.append(automaticLink);
+  });
+  await googleSettings.waitFor({ state: "detached" });
+  const automaticLink = page.getByRole("button", { name: "Privacy and cookie settings", exact: true });
+  await automaticLink.waitFor();
+  assert.equal(await automaticLink.count(), 1);
+  await automaticLink.evaluate((link) => link.remove());
+  await page.locator('script[type="text/plain"][src*="adsbygoogle"]').evaluate((tag) => tag.remove());
+  await googleSettings.waitFor();
+
+  await googleSettings.tap();
+  await mockDialog.waitFor();
+  assert.equal(await page.evaluate(() => window.testCmp.cmpChoice), null);
+  await mockDialog.getByRole("button", { name: "Do not consent" }).tap();
+  assert.equal(await page.evaluate(() => window.testCmp.cmpChoice), false);
+  assert.equal(await page.evaluate(() => window.testCmp.activeListeners), 0);
+  await assertAdsConsent(page, "denied");
+
+  for (const [name, path] of [
+    ["Polityka prywatności", "/pl/privacy-policy"],
+    ["Polityka plików cookie", "/pl/cookie-policy"],
+  ]) {
+    await page.locator("footer").getByRole("link", { name, exact: true }).tap();
+    await page.waitForURL(`${production}${path}`);
+  }
+  await siteSettings.tap();
+  await googleSettings.waitFor();
+  assert.equal(await googleSettings.count(), 1);
+  assert.equal(await page.evaluate(() => window.testCmp.activeListeners), 1);
+  assert.equal(await page.evaluate(() => window.testCmp.subscriptions), 2);
+  await googleSettings.focus();
+  await page.keyboard.press("Space");
+  await mockDialog.getByRole("button", { name: "Consent", exact: true }).tap();
+  assert.deepEqual(await page.evaluate(() => ({
+    localConsent: localStorage.getItem("fs_consent_v1"),
+    googleConsent: window.testCmp.cmpChoice,
+    queuedRevocations: window.testCmp.queuedRevocations,
+  })), { localConsent: originalConsent, googleConsent: true, queuedRevocations: 2 });
+  await assertAdsConsent(page, "denied");
+  await assertNoAds(page, externalRequests);
+});
+
+test("out-of-scope builds or origins leave the Google action hidden even with a CMP API", async (t) => {
+  const origin = productionBuild ? "https://example.test" : production;
+  const { page, externalRequests } = await openPage(t, origin, article);
+  await installMockCmp(page);
+  await page.evaluate(() => window.testCmp.emit({
+    cmpStatus: "loaded", eventStatus: "tcloaded", gdprApplies: true,
+  }));
+  await page.getByRole("button", { name: "Manage" }).click();
+  assert.equal(await page.getByRole("button", { name: "Google privacy and cookie settings" }).count(), 0);
+  assert.equal(await page.evaluate(() => window.testCmp.subscriptions), 0);
   await assertAdsConsent(page, "denied");
   await assertNoAds(page, externalRequests);
 });
