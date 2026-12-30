@@ -59,7 +59,8 @@ async function openPage(t, origin, path, {
   const response = await page.goto(`${origin}${path}`);
   assert.equal(response?.status(), 200);
   await page.getByRole("dialog", { name: dialogName }).waitFor();
-  assert.ok(externalRequests.includes(gtmScript));
+  const consentGatesGtm = productionBuild && rolloutEnabled && origin === production;
+  assert.equal(externalRequests.includes(gtmScript), !consentGatesGtm);
   return { page, externalRequests, firstPartyWrites };
 }
 
